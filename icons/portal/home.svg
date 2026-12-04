@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="home-title">
+  <title id="home-title">Home</title>
+  <defs>
+    <path id="home-pixels" d="M30 6h4v2h-4ZM28 8h8v2h-8ZM26 10h12v2h-12ZM24 12h4v2h-4ZM36 12h4v2h-4ZM22 14h4v2h-4ZM38 14h4v2h-4ZM20 16h4v2h-4ZM40 16h4v2h-4ZM16 18h6v2h-6ZM42 18h6v2h-6ZM14 20h6v2h-6ZM44 20h6v2h-6ZM12 22h6v2h-6ZM46 22h6v2h-6ZM10 24h6v2h-6ZM48 24h6v2h-6ZM8 26h8v2h-8ZM48 26h8v2h-8ZM6 28h4v2h-4ZM12 28h4v2h-4ZM48 28h4v2h-4ZM54 28h4v2h-4ZM6 30h2v2h-2ZM12 30h4v2h-4ZM48 30h4v2h-4ZM56 30h2v2h-2ZM12 32h4v2h-4ZM48 32h4v2h-4ZM12 34h4v2h-4ZM48 34h4v2h-4ZM12 36h4v2h-4ZM26 36h12v2h-12ZM48 36h4v2h-4ZM12 38h4v2h-4ZM26 38h12v2h-12ZM48 38h4v2h-4ZM12 40h4v2h-4ZM26 40h2v2h-2ZM36 40h2v2h-2ZM48 40h4v2h-4ZM12 42h4v2h-4ZM26 42h2v2h-2ZM36 42h2v2h-2ZM48 42h4v2h-4ZM12 44h4v2h-4ZM26 44h2v2h-2ZM36 44h2v2h-2ZM48 44h4v2h-4ZM12 46h4v2h-4ZM26 46h2v2h-2ZM36 46h2v2h-2ZM48 46h4v2h-4ZM12 48h4v2h-4ZM26 48h2v2h-2ZM36 48h2v2h-2ZM48 48h4v2h-4ZM12 50h4v2h-4ZM26 50h2v2h-2ZM36 50h2v2h-2ZM48 50h4v2h-4ZM12 52h4v2h-4ZM24 52h4v2h-4ZM36 52h4v2h-4ZM48 52h4v2h-4ZM12 54h16v2h-16ZM36 54h16v2h-16Z"/>
+    <filter id="home-glow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.45" result="halo"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.86" result="bloom"/>
+      <feComponentTransfer in="halo" result="soft">
+        <feFuncA type="linear" slope="0.55"/>
+      </feComponentTransfer>
+      <feComponentTransfer in="bloom" result="near">
+        <feFuncA type="linear" slope="0.82"/>
+      </feComponentTransfer>
+      <feMerge><feMergeNode in="soft"/><feMergeNode in="near"/></feMerge>
+    </filter>
+    <pattern id="home-scan" patternUnits="userSpaceOnUse" width="2" height="2">
+      <path d="M0 1.5h2V2H0Z" fill="#081018" opacity="0.25"/>
+    </pattern>
+  </defs>
+  <use href="#home-pixels" fill="#91E8AD" filter="url(#home-glow)"/>
+  <use href="#home-pixels" fill="#91E8AD"/>
+  <use href="#home-pixels" fill="url(#home-scan)"/>
+</svg>

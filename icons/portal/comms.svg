@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="comms-title">
+  <title id="comms-title">Comms</title>
+  <defs>
+    <path id="comms-pixels" d="M10 12h4v2h-4ZM50 12h4v2h-4ZM10 14h4v2h-4ZM50 14h4v2h-4ZM8 16h4v2h-4ZM52 16h4v2h-4ZM6 18h4v2h-4ZM54 18h4v2h-4ZM6 20h4v2h-4ZM20 20h4v2h-4ZM40 20h4v2h-4ZM54 20h4v2h-4ZM6 22h2v2h-2ZM18 22h4v2h-4ZM42 22h4v2h-4ZM56 22h2v2h-2ZM4 24h4v2h-4ZM18 24h4v2h-4ZM42 24h4v2h-4ZM56 24h4v2h-4ZM4 26h4v2h-4ZM16 26h4v2h-4ZM30 26h4v2h-4ZM44 26h4v2h-4ZM56 26h4v2h-4ZM4 28h4v2h-4ZM16 28h4v2h-4ZM28 28h8v2h-8ZM44 28h4v2h-4ZM56 28h4v2h-4ZM4 30h4v2h-4ZM16 30h4v2h-4ZM26 30h4v2h-4ZM34 30h4v2h-4ZM44 30h4v2h-4ZM56 30h4v2h-4ZM4 32h4v2h-4ZM16 32h4v2h-4ZM26 32h4v2h-4ZM34 32h4v2h-4ZM44 32h4v2h-4ZM56 32h4v2h-4ZM4 34h4v2h-4ZM16 34h4v2h-4ZM28 34h8v2h-8ZM44 34h4v2h-4ZM56 34h4v2h-4ZM4 36h4v2h-4ZM16 36h4v2h-4ZM30 36h4v2h-4ZM44 36h4v2h-4ZM56 36h4v2h-4ZM4 38h4v2h-4ZM18 38h4v2h-4ZM42 38h4v2h-4ZM56 38h4v2h-4ZM6 40h2v2h-2ZM18 40h4v2h-4ZM42 40h4v2h-4ZM56 40h2v2h-2ZM6 42h4v2h-4ZM20 42h4v2h-4ZM40 42h4v2h-4ZM54 42h4v2h-4ZM6 44h4v2h-4ZM54 44h4v2h-4ZM8 46h4v2h-4ZM52 46h4v2h-4ZM10 48h4v2h-4ZM50 48h4v2h-4ZM10 50h4v2h-4ZM50 50h4v2h-4Z"/>
+    <filter id="comms-glow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.45" result="halo"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.86" result="bloom"/>
+      <feComponentTransfer in="halo" result="soft">
+        <feFuncA type="linear" slope="0.55"/>
+      </feComponentTransfer>
+      <feComponentTransfer in="bloom" result="near">
+        <feFuncA type="linear" slope="0.82"/>
+      </feComponentTransfer>
+      <feMerge><feMergeNode in="soft"/><feMergeNode in="near"/></feMerge>
+    </filter>
+    <pattern id="comms-scan" patternUnits="userSpaceOnUse" width="2" height="2">
+      <path d="M0 1.5h2V2H0Z" fill="#081018" opacity="0.25"/>
+    </pattern>
+  </defs>
+  <use href="#comms-pixels" fill="#D3A5ED" filter="url(#comms-glow)"/>
+  <use href="#comms-pixels" fill="#D3A5ED"/>
+  <use href="#comms-pixels" fill="url(#comms-scan)"/>
+</svg>

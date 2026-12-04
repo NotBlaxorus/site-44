@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="personnel-title">
+  <title id="personnel-title">Personnel</title>
+  <defs>
+    <path id="personnel-pixels" d="M28 8h8v2h-8ZM24 10h16v2h-16ZM24 12h4v2h-4ZM36 12h4v2h-4ZM22 14h4v2h-4ZM38 14h4v2h-4ZM8 16h8v2h-8ZM22 16h4v2h-4ZM38 16h4v2h-4ZM48 16h8v2h-8ZM6 18h12v2h-12ZM22 18h2v2h-2ZM40 18h2v2h-2ZM46 18h12v2h-12ZM4 20h6v2h-6ZM14 20h6v2h-6ZM22 20h4v2h-4ZM38 20h4v2h-4ZM44 20h6v2h-6ZM54 20h6v2h-6ZM4 22h4v2h-4ZM16 22h4v2h-4ZM22 22h4v2h-4ZM38 22h4v2h-4ZM44 22h4v2h-4ZM56 22h4v2h-4ZM4 24h4v2h-4ZM16 24h4v2h-4ZM24 24h4v2h-4ZM36 24h4v2h-4ZM44 24h4v2h-4ZM56 24h4v2h-4ZM4 26h6v2h-6ZM14 26h6v2h-6ZM24 26h16v2h-16ZM44 26h6v2h-6ZM54 26h6v2h-6ZM6 28h12v2h-12ZM26 28h12v2h-12ZM46 28h12v2h-12ZM8 30h8v2h-8ZM22 30h20v2h-20ZM48 30h8v2h-8ZM10 32h8v2h-8ZM20 32h6v2h-6ZM38 32h6v2h-6ZM46 32h8v2h-8ZM6 34h16v2h-16ZM42 34h16v2h-16ZM4 36h6v2h-6ZM16 36h4v2h-4ZM44 36h4v2h-4ZM54 36h6v2h-6ZM4 38h4v2h-4ZM16 38h4v2h-4ZM44 38h4v2h-4ZM56 38h4v2h-4ZM2 40h4v2h-4ZM14 40h4v2h-4ZM46 40h4v2h-4ZM58 40h4v2h-4ZM2 42h4v2h-4ZM14 42h4v2h-4ZM46 42h4v2h-4ZM58 42h4v2h-4ZM2 44h4v2h-4ZM14 44h4v2h-4ZM46 44h4v2h-4ZM58 44h4v2h-4ZM2 46h4v2h-4ZM14 46h4v2h-4ZM46 46h4v2h-4ZM58 46h4v2h-4ZM2 48h4v2h-4ZM14 48h4v2h-4ZM46 48h4v2h-4ZM58 48h4v2h-4ZM14 50h4v2h-4ZM46 50h4v2h-4ZM14 52h36v2h-36Z"/>
+    <filter id="personnel-glow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.45" result="halo"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.86" result="bloom"/>
+      <feComponentTransfer in="halo" result="soft">
+        <feFuncA type="linear" slope="0.55"/>
+      </feComponentTransfer>
+      <feComponentTransfer in="bloom" result="near">
+        <feFuncA type="linear" slope="0.82"/>
+      </feComponentTransfer>
+      <feMerge><feMergeNode in="soft"/><feMergeNode in="near"/></feMerge>
+    </filter>
+    <pattern id="personnel-scan" patternUnits="userSpaceOnUse" width="2" height="2">
+      <path d="M0 1.5h2V2H0Z" fill="#081018" opacity="0.25"/>
+    </pattern>
+  </defs>
+  <use href="#personnel-pixels" fill="#F5CD72" filter="url(#personnel-glow)"/>
+  <use href="#personnel-pixels" fill="#F5CD72"/>
+  <use href="#personnel-pixels" fill="url(#personnel-scan)"/>
+</svg>

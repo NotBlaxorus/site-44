@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="back-title">
+  <title id="back-title">Back</title>
+  <defs>
+    <path id="back-pixels" d="M36 10h4v2h-4ZM34 12h6v2h-6ZM32 14h6v2h-6ZM30 16h6v2h-6ZM28 18h6v2h-6ZM26 20h6v2h-6ZM24 22h6v2h-6ZM22 24h6v2h-6ZM20 26h6v2h-6ZM18 28h6v2h-6ZM16 30h6v2h-6ZM16 32h6v2h-6ZM18 34h6v2h-6ZM20 36h6v2h-6ZM22 38h6v2h-6ZM24 40h6v2h-6ZM26 42h6v2h-6ZM28 44h6v2h-6ZM30 46h6v2h-6ZM32 48h6v2h-6ZM34 50h6v2h-6ZM36 52h4v2h-4Z"/>
+    <filter id="back-glow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.45" result="halo"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.86" result="bloom"/>
+      <feComponentTransfer in="halo" result="soft">
+        <feFuncA type="linear" slope="0.55"/>
+      </feComponentTransfer>
+      <feComponentTransfer in="bloom" result="near">
+        <feFuncA type="linear" slope="0.82"/>
+      </feComponentTransfer>
+      <feMerge><feMergeNode in="soft"/><feMergeNode in="near"/></feMerge>
+    </filter>
+    <pattern id="back-scan" patternUnits="userSpaceOnUse" width="2" height="2">
+      <path d="M0 1.5h2V2H0Z" fill="#081018" opacity="0.25"/>
+    </pattern>
+  </defs>
+  <use href="#back-pixels" fill="#72E5EC" filter="url(#back-glow)"/>
+  <use href="#back-pixels" fill="#72E5EC"/>
+  <use href="#back-pixels" fill="url(#back-scan)"/>
+</svg>

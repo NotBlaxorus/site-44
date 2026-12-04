@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="book-title">
+  <title id="book-title">Book</title>
+  <defs>
+    <path id="book-pixels" d="M8 8h18v2h-18ZM38 8h18v2h-18ZM4 10h10v2h-10ZM20 10h10v2h-10ZM34 10h10v2h-10ZM50 10h10v2h-10ZM4 12h4v2h-4ZM26 12h12v2h-12ZM56 12h4v2h-4ZM4 14h2v2h-2ZM30 14h4v2h-4ZM58 14h2v2h-2ZM4 16h2v2h-2ZM30 16h4v2h-4ZM58 16h2v2h-2ZM4 18h2v2h-2ZM30 18h4v2h-4ZM58 18h2v2h-2ZM4 20h2v2h-2ZM10 20h8v2h-8ZM30 20h4v2h-4ZM46 20h8v2h-8ZM58 20h2v2h-2ZM4 22h2v2h-2ZM10 22h16v2h-16ZM30 22h4v2h-4ZM38 22h16v2h-16ZM58 22h2v2h-2ZM4 24h2v2h-2ZM18 24h8v2h-8ZM30 24h4v2h-4ZM38 24h8v2h-8ZM58 24h2v2h-2ZM4 26h2v2h-2ZM30 26h4v2h-4ZM58 26h2v2h-2ZM4 28h2v2h-2ZM30 28h4v2h-4ZM58 28h2v2h-2ZM4 30h2v2h-2ZM10 30h14v2h-14ZM30 30h4v2h-4ZM40 30h14v2h-14ZM58 30h2v2h-2ZM4 32h2v2h-2ZM12 32h14v2h-14ZM30 32h4v2h-4ZM38 32h14v2h-14ZM58 32h2v2h-2ZM4 34h2v2h-2ZM30 34h4v2h-4ZM58 34h2v2h-2ZM4 36h2v2h-2ZM30 36h4v2h-4ZM58 36h2v2h-2ZM4 38h2v2h-2ZM30 38h4v2h-4ZM58 38h2v2h-2ZM4 40h2v2h-2ZM30 40h4v2h-4ZM58 40h2v2h-2ZM4 42h2v2h-2ZM30 42h4v2h-4ZM58 42h2v2h-2ZM4 44h2v2h-2ZM30 44h4v2h-4ZM58 44h2v2h-2ZM4 46h2v2h-2ZM10 46h14v2h-14ZM30 46h4v2h-4ZM40 46h14v2h-14ZM58 46h2v2h-2ZM4 48h24v2h-24ZM30 48h4v2h-4ZM36 48h24v2h-24ZM4 50h6v2h-6ZM24 50h16v2h-16ZM54 50h6v2h-6ZM28 52h8v2h-8Z"/>
+    <filter id="book-glow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.45" result="halo"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.86" result="bloom"/>
+      <feComponentTransfer in="halo" result="soft">
+        <feFuncA type="linear" slope="0.55"/>
+      </feComponentTransfer>
+      <feComponentTransfer in="bloom" result="near">
+        <feFuncA type="linear" slope="0.82"/>
+      </feComponentTransfer>
+      <feMerge><feMergeNode in="soft"/><feMergeNode in="near"/></feMerge>
+    </filter>
+    <pattern id="book-scan" patternUnits="userSpaceOnUse" width="2" height="2">
+      <path d="M0 1.5h2V2H0Z" fill="#081018" opacity="0.25"/>
+    </pattern>
+  </defs>
+  <use href="#book-pixels" fill="#D3A5ED" filter="url(#book-glow)"/>
+  <use href="#book-pixels" fill="#D3A5ED"/>
+  <use href="#book-pixels" fill="url(#book-scan)"/>
+</svg>

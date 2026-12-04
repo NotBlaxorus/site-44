@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="close-title">
+  <title id="close-title">Close</title>
+  <defs>
+    <path id="close-pixels" d="M12 12h4v2h-4ZM48 12h4v2h-4ZM12 14h6v2h-6ZM46 14h6v2h-6ZM14 16h6v2h-6ZM44 16h6v2h-6ZM16 18h6v2h-6ZM42 18h6v2h-6ZM18 20h6v2h-6ZM40 20h6v2h-6ZM20 22h6v2h-6ZM38 22h6v2h-6ZM22 24h6v2h-6ZM36 24h6v2h-6ZM24 26h6v2h-6ZM34 26h6v2h-6ZM26 28h12v2h-12ZM28 30h8v2h-8ZM28 32h8v2h-8ZM26 34h12v2h-12ZM24 36h6v2h-6ZM34 36h6v2h-6ZM22 38h6v2h-6ZM36 38h6v2h-6ZM20 40h6v2h-6ZM38 40h6v2h-6ZM18 42h6v2h-6ZM40 42h6v2h-6ZM16 44h6v2h-6ZM42 44h6v2h-6ZM14 46h6v2h-6ZM44 46h6v2h-6ZM12 48h6v2h-6ZM46 48h6v2h-6ZM12 50h4v2h-4ZM48 50h4v2h-4Z"/>
+    <filter id="close-glow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.45" result="halo"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.86" result="bloom"/>
+      <feComponentTransfer in="halo" result="soft">
+        <feFuncA type="linear" slope="0.55"/>
+      </feComponentTransfer>
+      <feComponentTransfer in="bloom" result="near">
+        <feFuncA type="linear" slope="0.82"/>
+      </feComponentTransfer>
+      <feMerge><feMergeNode in="soft"/><feMergeNode in="near"/></feMerge>
+    </filter>
+    <pattern id="close-scan" patternUnits="userSpaceOnUse" width="2" height="2">
+      <path d="M0 1.5h2V2H0Z" fill="#081018" opacity="0.25"/>
+    </pattern>
+  </defs>
+  <use href="#close-pixels" fill="#E9EDE5" filter="url(#close-glow)"/>
+  <use href="#close-pixels" fill="#E9EDE5"/>
+  <use href="#close-pixels" fill="url(#close-scan)"/>
+</svg>

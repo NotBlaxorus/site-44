@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="document-title">
+  <title id="document-title">Document</title>
+  <defs>
+    <path id="document-pixels" d="M12 4h28v2h-28ZM12 6h4v2h-4ZM34 6h8v2h-8ZM12 8h2v2h-2ZM36 8h8v2h-8ZM12 10h2v2h-2ZM36 10h2v2h-2ZM40 10h6v2h-6ZM12 12h2v2h-2ZM36 12h2v2h-2ZM42 12h6v2h-6ZM12 14h2v2h-2ZM36 14h2v2h-2ZM44 14h6v2h-6ZM12 16h2v2h-2ZM36 16h2v2h-2ZM46 16h6v2h-6ZM12 18h2v2h-2ZM36 18h16v2h-16ZM12 20h2v2h-2ZM36 20h16v2h-16ZM12 22h2v2h-2ZM50 22h2v2h-2ZM12 24h2v2h-2ZM50 24h2v2h-2ZM12 26h2v2h-2ZM50 26h2v2h-2ZM12 28h2v2h-2ZM20 28h24v2h-24ZM50 28h2v2h-2ZM12 30h2v2h-2ZM50 30h2v2h-2ZM12 32h2v2h-2ZM50 32h2v2h-2ZM12 34h2v2h-2ZM50 34h2v2h-2ZM12 36h2v2h-2ZM20 36h24v2h-24ZM50 36h2v2h-2ZM12 38h2v2h-2ZM20 38h24v2h-24ZM50 38h2v2h-2ZM12 40h2v2h-2ZM50 40h2v2h-2ZM12 42h2v2h-2ZM50 42h2v2h-2ZM12 44h2v2h-2ZM50 44h2v2h-2ZM12 46h2v2h-2ZM20 46h18v2h-18ZM50 46h2v2h-2ZM12 48h2v2h-2ZM50 48h2v2h-2ZM12 50h2v2h-2ZM50 50h2v2h-2ZM12 52h2v2h-2ZM50 52h2v2h-2ZM12 54h2v2h-2ZM50 54h2v2h-2ZM12 56h4v2h-4ZM48 56h4v2h-4ZM12 58h40v2h-40Z"/>
+    <filter id="document-glow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.45" result="halo"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.86" result="bloom"/>
+      <feComponentTransfer in="halo" result="soft">
+        <feFuncA type="linear" slope="0.55"/>
+      </feComponentTransfer>
+      <feComponentTransfer in="bloom" result="near">
+        <feFuncA type="linear" slope="0.82"/>
+      </feComponentTransfer>
+      <feMerge><feMergeNode in="soft"/><feMergeNode in="near"/></feMerge>
+    </filter>
+    <pattern id="document-scan" patternUnits="userSpaceOnUse" width="2" height="2">
+      <path d="M0 1.5h2V2H0Z" fill="#081018" opacity="0.25"/>
+    </pattern>
+  </defs>
+  <use href="#document-pixels" fill="#72E5EC" filter="url(#document-glow)"/>
+  <use href="#document-pixels" fill="#72E5EC"/>
+  <use href="#document-pixels" fill="url(#document-scan)"/>
+</svg>

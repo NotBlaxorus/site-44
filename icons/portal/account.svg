@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="account-title">
+  <title id="account-title">Account</title>
+  <defs>
+    <path id="account-pixels" d="M4 12h56v2h-56ZM4 14h4v2h-4ZM56 14h4v2h-4ZM4 16h2v2h-2ZM58 16h2v2h-2ZM4 18h2v2h-2ZM58 18h2v2h-2ZM4 20h2v2h-2ZM14 20h10v2h-10ZM58 20h2v2h-2ZM4 22h2v2h-2ZM12 22h6v2h-6ZM20 22h6v2h-6ZM58 22h2v2h-2ZM4 24h2v2h-2ZM12 24h4v2h-4ZM22 24h4v2h-4ZM34 24h18v2h-18ZM58 24h2v2h-2ZM4 26h2v2h-2ZM12 26h4v2h-4ZM22 26h4v2h-4ZM58 26h2v2h-2ZM4 28h2v2h-2ZM12 28h6v2h-6ZM20 28h6v2h-6ZM58 28h2v2h-2ZM4 30h2v2h-2ZM14 30h10v2h-10ZM58 30h2v2h-2ZM4 32h2v2h-2ZM14 32h10v2h-10ZM34 32h18v2h-18ZM58 32h2v2h-2ZM4 34h2v2h-2ZM12 34h14v2h-14ZM34 34h18v2h-18ZM58 34h2v2h-2ZM4 36h2v2h-2ZM10 36h4v2h-4ZM24 36h4v2h-4ZM58 36h2v2h-2ZM4 38h2v2h-2ZM8 38h4v2h-4ZM26 38h4v2h-4ZM58 38h2v2h-2ZM4 40h2v2h-2ZM8 40h4v2h-4ZM26 40h4v2h-4ZM34 40h12v2h-12ZM58 40h2v2h-2ZM4 42h2v2h-2ZM8 42h22v2h-22ZM34 42h12v2h-12ZM58 42h2v2h-2ZM4 44h2v2h-2ZM58 44h2v2h-2ZM4 46h2v2h-2ZM58 46h2v2h-2ZM4 48h4v2h-4ZM56 48h4v2h-4ZM4 50h56v2h-56Z"/>
+    <filter id="account-glow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.45" result="halo"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.86" result="bloom"/>
+      <feComponentTransfer in="halo" result="soft">
+        <feFuncA type="linear" slope="0.55"/>
+      </feComponentTransfer>
+      <feComponentTransfer in="bloom" result="near">
+        <feFuncA type="linear" slope="0.82"/>
+      </feComponentTransfer>
+      <feMerge><feMergeNode in="soft"/><feMergeNode in="near"/></feMerge>
+    </filter>
+    <pattern id="account-scan" patternUnits="userSpaceOnUse" width="2" height="2">
+      <path d="M0 1.5h2V2H0Z" fill="#081018" opacity="0.25"/>
+    </pattern>
+  </defs>
+  <use href="#account-pixels" fill="#69E0D0" filter="url(#account-glow)"/>
+  <use href="#account-pixels" fill="#69E0D0"/>
+  <use href="#account-pixels" fill="url(#account-scan)"/>
+</svg>

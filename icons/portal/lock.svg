@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="lock-title">
+  <title id="lock-title">Lock</title>
+  <defs>
+    <path id="lock-pixels" d="M28 4h8v2h-8ZM24 6h16v2h-16ZM22 8h6v2h-6ZM36 8h6v2h-6ZM20 10h4v2h-4ZM40 10h4v2h-4ZM20 12h4v2h-4ZM40 12h4v2h-4ZM20 14h4v2h-4ZM40 14h4v2h-4ZM20 16h2v2h-2ZM42 16h2v2h-2ZM20 18h2v2h-2ZM42 18h2v2h-2ZM20 20h2v2h-2ZM42 20h2v2h-2ZM20 22h2v2h-2ZM42 22h2v2h-2ZM20 24h2v2h-2ZM42 24h2v2h-2ZM14 26h36v2h-36ZM12 28h40v2h-40ZM12 30h4v2h-4ZM48 30h4v2h-4ZM12 32h2v2h-2ZM50 32h2v2h-2ZM12 34h2v2h-2ZM50 34h2v2h-2ZM12 36h2v2h-2ZM28 36h8v2h-8ZM50 36h2v2h-2ZM12 38h2v2h-2ZM28 38h8v2h-8ZM50 38h2v2h-2ZM12 40h2v2h-2ZM28 40h8v2h-8ZM50 40h2v2h-2ZM12 42h2v2h-2ZM30 42h4v2h-4ZM50 42h2v2h-2ZM12 44h2v2h-2ZM30 44h4v2h-4ZM50 44h2v2h-2ZM12 46h2v2h-2ZM30 46h4v2h-4ZM50 46h2v2h-2ZM12 48h2v2h-2ZM30 48h4v2h-4ZM50 48h2v2h-2ZM12 50h2v2h-2ZM50 50h2v2h-2ZM12 52h2v2h-2ZM50 52h2v2h-2ZM12 54h4v2h-4ZM48 54h4v2h-4ZM12 56h40v2h-40Z"/>
+    <filter id="lock-glow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.45" result="halo"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.86" result="bloom"/>
+      <feComponentTransfer in="halo" result="soft">
+        <feFuncA type="linear" slope="0.55"/>
+      </feComponentTransfer>
+      <feComponentTransfer in="bloom" result="near">
+        <feFuncA type="linear" slope="0.82"/>
+      </feComponentTransfer>
+      <feMerge><feMergeNode in="soft"/><feMergeNode in="near"/></feMerge>
+    </filter>
+    <pattern id="lock-scan" patternUnits="userSpaceOnUse" width="2" height="2">
+      <path d="M0 1.5h2V2H0Z" fill="#081018" opacity="0.25"/>
+    </pattern>
+  </defs>
+  <use href="#lock-pixels" fill="#91E8AD" filter="url(#lock-glow)"/>
+  <use href="#lock-pixels" fill="#91E8AD"/>
+  <use href="#lock-pixels" fill="url(#lock-scan)"/>
+</svg>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="edit-title">
+  <title id="edit-title">Edit</title>
+  <defs>
+    <path id="edit-pixels" d="M42 8h4v2h-4ZM40 10h8v2h-8ZM38 12h12v2h-12ZM36 14h6v2h-6ZM46 14h6v2h-6ZM34 16h6v2h-6ZM48 16h6v2h-6ZM32 18h10v2h-10ZM50 18h6v2h-6ZM30 20h6v2h-6ZM38 20h6v2h-6ZM50 20h6v2h-6ZM28 22h6v2h-6ZM40 22h6v2h-6ZM48 22h6v2h-6ZM26 24h6v2h-6ZM42 24h10v2h-10ZM24 26h6v2h-6ZM44 26h6v2h-6ZM22 28h6v2h-6ZM42 28h6v2h-6ZM20 30h6v2h-6ZM40 30h6v2h-6ZM18 32h6v2h-6ZM38 32h6v2h-6ZM16 34h6v2h-6ZM36 34h6v2h-6ZM14 36h6v2h-6ZM34 36h6v2h-6ZM12 38h6v2h-6ZM32 38h6v2h-6ZM10 40h6v2h-6ZM30 40h6v2h-6ZM8 42h6v2h-6ZM28 42h6v2h-6ZM8 44h4v2h-4ZM26 44h6v2h-6ZM8 46h4v2h-4ZM24 46h6v2h-6ZM6 48h4v2h-4ZM22 48h6v2h-6ZM6 50h4v2h-4ZM20 50h6v2h-6ZM6 52h4v2h-4ZM16 52h8v2h-8ZM6 54h16v2h-16ZM6 56h10v2h-10Z"/>
+    <filter id="edit-glow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.45" result="halo"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.86" result="bloom"/>
+      <feComponentTransfer in="halo" result="soft">
+        <feFuncA type="linear" slope="0.55"/>
+      </feComponentTransfer>
+      <feComponentTransfer in="bloom" result="near">
+        <feFuncA type="linear" slope="0.82"/>
+      </feComponentTransfer>
+      <feMerge><feMergeNode in="soft"/><feMergeNode in="near"/></feMerge>
+    </filter>
+    <pattern id="edit-scan" patternUnits="userSpaceOnUse" width="2" height="2">
+      <path d="M0 1.5h2V2H0Z" fill="#081018" opacity="0.25"/>
+    </pattern>
+  </defs>
+  <use href="#edit-pixels" fill="#F5CD72" filter="url(#edit-glow)"/>
+  <use href="#edit-pixels" fill="#F5CD72"/>
+  <use href="#edit-pixels" fill="url(#edit-scan)"/>
+</svg>

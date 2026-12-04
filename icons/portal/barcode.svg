@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="barcode-title">
+  <title id="barcode-title">Barcode</title>
+  <defs>
+    <path id="barcode-pixels" d="M6 16h4v2h-4ZM12 16h4v2h-4ZM22 16h2v2h-2ZM28 16h2v2h-2ZM34 16h4v2h-4ZM44 16h2v2h-2ZM48 16h4v2h-4ZM54 16h4v2h-4ZM6 18h4v2h-4ZM12 18h4v2h-4ZM22 18h2v2h-2ZM28 18h2v2h-2ZM34 18h4v2h-4ZM44 18h2v2h-2ZM48 18h4v2h-4ZM54 18h4v2h-4ZM6 20h4v2h-4ZM12 20h4v2h-4ZM22 20h2v2h-2ZM28 20h2v2h-2ZM34 20h4v2h-4ZM44 20h2v2h-2ZM48 20h4v2h-4ZM54 20h4v2h-4ZM6 22h4v2h-4ZM12 22h4v2h-4ZM22 22h2v2h-2ZM28 22h2v2h-2ZM34 22h4v2h-4ZM44 22h2v2h-2ZM48 22h4v2h-4ZM54 22h4v2h-4ZM6 24h4v2h-4ZM12 24h4v2h-4ZM22 24h2v2h-2ZM28 24h2v2h-2ZM34 24h4v2h-4ZM44 24h2v2h-2ZM48 24h4v2h-4ZM54 24h4v2h-4ZM6 26h4v2h-4ZM12 26h4v2h-4ZM22 26h2v2h-2ZM28 26h2v2h-2ZM34 26h4v2h-4ZM44 26h2v2h-2ZM48 26h4v2h-4ZM54 26h4v2h-4ZM6 28h4v2h-4ZM12 28h4v2h-4ZM22 28h2v2h-2ZM28 28h2v2h-2ZM34 28h4v2h-4ZM44 28h2v2h-2ZM48 28h4v2h-4ZM54 28h4v2h-4ZM6 30h4v2h-4ZM12 30h4v2h-4ZM22 30h2v2h-2ZM28 30h2v2h-2ZM34 30h4v2h-4ZM44 30h2v2h-2ZM48 30h4v2h-4ZM54 30h4v2h-4ZM6 32h4v2h-4ZM12 32h4v2h-4ZM22 32h2v2h-2ZM28 32h2v2h-2ZM34 32h4v2h-4ZM44 32h2v2h-2ZM48 32h4v2h-4ZM54 32h4v2h-4ZM6 34h4v2h-4ZM12 34h4v2h-4ZM22 34h2v2h-2ZM28 34h2v2h-2ZM34 34h4v2h-4ZM44 34h2v2h-2ZM48 34h4v2h-4ZM54 34h4v2h-4ZM6 36h4v2h-4ZM12 36h4v2h-4ZM22 36h2v2h-2ZM28 36h2v2h-2ZM34 36h4v2h-4ZM44 36h2v2h-2ZM48 36h4v2h-4ZM54 36h4v2h-4ZM6 38h4v2h-4ZM12 38h4v2h-4ZM22 38h2v2h-2ZM28 38h2v2h-2ZM34 38h4v2h-4ZM44 38h2v2h-2ZM48 38h4v2h-4ZM54 38h4v2h-4ZM6 40h4v2h-4ZM12 40h4v2h-4ZM22 40h2v2h-2ZM28 40h2v2h-2ZM34 40h4v2h-4ZM44 40h2v2h-2ZM48 40h4v2h-4ZM54 40h4v2h-4ZM6 42h4v2h-4ZM12 42h4v2h-4ZM22 42h2v2h-2ZM28 42h2v2h-2ZM34 42h4v2h-4ZM44 42h2v2h-2ZM48 42h4v2h-4ZM54 42h4v2h-4ZM6 44h4v2h-4ZM12 44h4v2h-4ZM22 44h2v2h-2ZM28 44h2v2h-2ZM34 44h4v2h-4ZM44 44h2v2h-2ZM48 44h4v2h-4ZM54 44h4v2h-4ZM6 46h4v2h-4ZM12 46h4v2h-4ZM22 46h2v2h-2ZM28 46h2v2h-2ZM34 46h4v2h-4ZM44 46h2v2h-2ZM48 46h4v2h-4ZM54 46h4v2h-4Z"/>
+    <filter id="barcode-glow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.45" result="halo"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.86" result="bloom"/>
+      <feComponentTransfer in="halo" result="soft">
+        <feFuncA type="linear" slope="0.55"/>
+      </feComponentTransfer>
+      <feComponentTransfer in="bloom" result="near">
+        <feFuncA type="linear" slope="0.82"/>
+      </feComponentTransfer>
+      <feMerge><feMergeNode in="soft"/><feMergeNode in="near"/></feMerge>
+    </filter>
+    <pattern id="barcode-scan" patternUnits="userSpaceOnUse" width="2" height="2">
+      <path d="M0 1.5h2V2H0Z" fill="#081018" opacity="0.25"/>
+    </pattern>
+  </defs>
+  <use href="#barcode-pixels" fill="#69E0D0" filter="url(#barcode-glow)"/>
+  <use href="#barcode-pixels" fill="#69E0D0"/>
+  <use href="#barcode-pixels" fill="url(#barcode-scan)"/>
+</svg>
