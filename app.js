@@ -5,7 +5,7 @@ const apiBase = document.querySelector('meta[name="site44-api-origin"]').content
 const sessionKey = `site44-session:${apiBase}`;
 const pages = {
   overview: "Overview",
-  files: "SCP Files",
+  files: "Archives",
   comms: "Comms",
   personnel: "Personnel",
   account: "My Account",
@@ -257,7 +257,7 @@ function mountShell(page, inRecord) {
       el("div", `workspace theme-${page}`,
         el("div", "topbar",
           el("div", "eyebrow", "PERSONNEL PORTAL", icon("slashes", "slashes")),
-          inRecord ? el("span", "muted", "SCP FILES") : null),
+          inRecord ? el("span", "muted", "ARCHIVES") : null),
         section))));
   return section;
 }
@@ -280,7 +280,7 @@ function overviewCard(theme, title, description, action, href) {
 async function showOverview(view) {
   view.replaceChildren(pageTitle("Overview", `Welcome, ${user.displayName || user.username}.`),
     el("div", "grid overview-grid",
-      overviewCard("files", "SCP Files", "Read records available at your clearance.", "Browse files", "#files"),
+      overviewCard("files", "Archives", "Read records available at your clearance.", "Browse archives", "#files"),
       overviewCard("comms", "Comms", "Open Foundation channels or a direct message.", "Open comms", "#comms"),
       user.admin ? overviewCard("personnel", "Personnel", "Manage accounts and branch assignments.", "Manage personnel", "#personnel")
         : overviewCard("account", "My Account", "Review your clearance and assigned roles.", "View account", "#account")),
@@ -293,94 +293,6 @@ async function showOverview(view) {
   } catch (error) {
     recent.lastElementChild.replaceWith(notice(error.message, true));
   }
-}
-
-async function showFiles(view, id, mode) {
-  const collection = await api("/documents");
-  if (id === "new") {
-    if (!collection.can_create) throw new Error("Your account cannot create a draft.");
-    showDocumentEditor(view, null, collection.branches);
-    return;
-  }
-  if (id) {
-    if (!/^\d+$/.test(id)) throw new Error("File not found.");
-    const { document } = await api(`/documents/${id}`);
-    if (mode === "edit") {
-      if (!document.can_edit) throw new Error("Your account cannot edit this file.");
-      showDocumentEditor(view, document, collection.branches);
-    } else {
-      showDocument(view, document);
-    }
-    return;
-  }
-
-  const search = input("search", "search", { placeholder: "Search by title, branch, or status…" });
-  const listing = el("div", "stack");
-  const action = collection.can_create ? link("New draft", "#files/new", "button primary") : null;
-  view.replaceChildren(pageTitle("SCP Files", "Browse published records and drafts available to your account."),
-    el("section", "panel chrome search-panel", field("Search files", search, "search"), action), listing);
-  const filter = () => {
-    const term = search.value.trim().toLocaleLowerCase();
-    const matches = collection.documents.filter(({ title, branch, status }) =>
-      `${title} ${roleLabel(branch)} ${status}`.toLocaleLowerCase().includes(term));
-    listing.replaceChildren(matches.length ? el("ul", "list", ...matches.map(documentRow))
-      : el("p", "muted", term ? "No files match your search." : "No files available."));
-  };
-  search.addEventListener("input", filter);
-  filter();
-}
-
-function showDocument(view, document) {
-  const feedback = el("div", "stack");
-  const actions = el("div", "row", link("Back to files", "#files", "button ghost", "back"));
-  if (document.can_edit) actions.append(link("Edit file", `#files/${document.id}/edit`, "button ghost theme-personnel", "edit"));
-  if (document.can_publish && document.status !== "published") {
-    const publish = button("Publish file", async () => {
-      publish.disabled = true;
-      feedback.replaceChildren();
-      try {
-        const result = await api(`/documents/${document.id}/publish`, "POST");
-        showDocument(view, result.document);
-      } catch (error) {
-        feedback.replaceChildren(notice(error.message, true));
-      } finally {
-        publish.disabled = false;
-      }
-    }, "primary");
-    actions.append(publish);
-  }
-  view.replaceChildren(pageTitle(document.title), actions, feedback,
-    el("section", "panel chrome stack record-detail",
-      el("div", "row", badge(roleLabel(document.branch), "files"), badge(`Level ${document.clearance}`),
-        badge(document.status === "published" ? "Published" : "Draft", document.status === "published" ? "personnel" : "comms")),
-      el("p", "muted", [document.author, dateLabel(document.updated_at)].filter(Boolean).join(" · ")),
-      el("pre", "document-body", document.body)));
-}
-
-function showDocumentEditor(view, document, permittedBranches) {
-  const branches = permittedBranches.slice();
-  if (document && !branches.some(({ id }) => id === document.branch)) {
-    branches.push({ id: document.branch, name: roleLabel(document.branch) });
-  }
-  const title = input("title", "text", { required: true, maxLength: 160, value: document?.title ?? "" });
-  const body = el("textarea");
-  Object.assign(body, { name: "body", required: true, rows: 14, maxLength: 20000, value: document?.body ?? "" });
-  const branch = select("branch", branchOptions(branches), document?.branch);
-  const clearance = select("clearance", levelOptions(user.admin ? Infinity : user.level), document?.clearance ?? user.level);
-  const form = el("form", "stack", field("Title", title),
-    el("div", "grid", field("Branch", branch), field("Clearance", clearance)), field("Contents", body));
-  submitForm(form, async (values) => {
-    const payload = {
-      title: values.get("title").trim(), body: values.get("body"),
-      branch: values.get("branch"), clearance: Number(values.get("clearance")),
-    };
-    const result = document ? await api(`/documents/${document.id}`, "PATCH", payload)
-      : await api("/documents", "POST", payload);
-    go(`files/${result.document.id}`);
-  }, document?.status === "published" ? "Save changes" : "Save draft");
-  const back = document ? `#files/${document.id}` : "#files";
-  view.replaceChildren(pageTitle(document ? "Edit file" : "New draft"),
-    el("div", "row", link("Cancel", back)), panel(form));
 }
 
 async function showComms(view) {
@@ -608,14 +520,14 @@ async function render() {
     renderLogin();
     return;
   }
-  const [requested, id, mode] = location.hash.slice(1).split("/");
+  const [requested, id, mode, category] = location.hash.slice(1).split("/");
   const page = Object.hasOwn(pages, requested) && (requested !== "personnel" || user.admin)
     ? requested : "overview";
   const view = mountShell(page, page === "files" && Boolean(id));
   view.append(notice("Loading…"));
   try {
     switch (page) {
-      case "files": await showFiles(view, id, mode); break;
+      case "files": await showFiles(view, id, mode, category); break;
       case "comms": await showComms(view); break;
       case "personnel": await showPersonnel(view, id); break;
       case "account": showOwnAccount(view); break;
