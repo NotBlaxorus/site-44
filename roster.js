@@ -1,0 +1,505 @@
+"use strict";
+
+function rosterName(person) {
+  return person?.displayName || person?.username;
+}
+
+function rosterOrder(a, b) {
+  return a.position - b.position || a.name.localeCompare(b.name) || a.id - b.id;
+}
+
+function rosterSectionLink(label, path, active) {
+  const item = link(label, path, `button ghost${active ? " active" : ""}`);
+  if (active) item.setAttribute("aria-current", "page");
+  return item;
+}
+
+function rosterText(label, name, value = "", required = false, maxLength = 80) {
+  return field(label, input(name, "text", { value, required, maxLength }));
+}
+
+function rosterNumber(label, name, value, min = 0, required = false) {
+  return field(label, input(name, "number", { value: value ?? "", min, max: 10000, required, step: 1 }));
+}
+
+async function showRoster(view, section, detail) {
+  let data = await api("/roster");
+  let resultMessage = "";
+  const unit = () => data.units.find((entry) => String(entry.id) === section);
+  const rankById = (id) => data.ranks.find((rank) => rank.id === id);
+  const unitById = (id) => data.units.find((entry) => entry.id === id);
+  const personById = (id) => data.people.find((person) => person.id === id);
+  const assignmentsFor = (person) => data.assignments.filter((assignment) => assignment.user_id === person.id);
+  const assignedTo = (rank) => data.assignments.filter((assignment) => assignment.rank_id === rank.id);
+  const localRanks = (entry) => data.ranks.filter((rank) => rank.unit_id === entry.id).sort(rosterOrder);
+  const children = (parent) => data.units.filter((entry) => entry.parent_id === parent).sort(rosterOrder);
+  const unitPath = (entry) => {
+    const path = [];
+    for (let current = entry; current && !path.includes(current); current = unitById(current.parent_id)) path.unshift(current);
+    return path;
+  };
+  const fullUnitName = (entry) => unitPath(entry).map(({ name }) => name).join(" / ");
+  const rankLabel = (rank) => `${fullUnitName(unitById(rank.unit_id))} / ${rank.name}`;
+  const availableSlots = (rank) => rank.capacity === null ? Infinity : Math.max(0, rank.capacity - assignedTo(rank).length);
+  const activeUnassigned = () => {
+    const assigned = new Set(data.assignments.map(({ user_id }) => user_id));
+    return data.people.filter((person) => person.active && !assigned.has(person.id));
+  };
+
+  function editDialog(title, controls, label, payload, message, redirect) {
+    const form = el("form", "stack", ...controls);
+    const heading = el("h2", "", title);
+    const dialog = el("dialog", "roster-dialog panel chrome stack", heading, form);
+    dialog.setAttribute("aria-label", title);
+    submitForm(form, async (values) => {
+      const updated = await api("/roster", "POST", payload(values));
+      if (!view.isConnected) return;
+      data = updated;
+      dialog.close();
+      if (redirect) go(redirect);
+      else {
+        resultMessage = message;
+        paint();
+        view.querySelector("h1")?.focus();
+      }
+    }, label);
+    const submit = form.querySelector('button[type="submit"]');
+    submit.parentElement.append(button("Cancel", () => { if (!submit.disabled) dialog.close(); }));
+    dialog.addEventListener("cancel", (event) => { if (submit.disabled) event.preventDefault(); });
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    view.append(dialog);
+    dialog.showModal();
+  }
+
+  function confirmRoster(title, description, label, payload, message, redirect) {
+    editDialog(title, [el("p", "muted", description)], label, () => payload, message, redirect);
+  }
+
+  function unitEditor(entry, parent) {
+    const canBeParent = data.units.filter((option) => !entry || !unitPath(option).includes(entry))
+      .sort((a, b) => fullUnitName(a).localeCompare(fullUnitName(b)));
+    const parentSelect = select("parent_id", [{ value: "", label: "None (top-level branch)" },
+      ...canBeParent.map((option) => ({ value: option.id, label: fullUnitName(option) }))], entry?.parent_id ?? parent?.id ?? "");
+    const neighbors = children(entry?.parent_id ?? parent?.id ?? null);
+    editDialog(entry ? "Edit unit" : parent ? "Add unit" : "New branch", [
+      rosterText("Name", "name", entry?.name, true, 96), rosterText("Abbreviation", "abbr", entry?.abbr, false, 24),
+      field("Parent unit", parentSelect), rosterNumber("Display order", "position", entry?.position ?? Math.min(10000, (neighbors.at(-1)?.position ?? -1) + 1), 0, true),
+    ], "Save unit", (values) => ({
+      action: "save_unit", id: entry?.id, name: values.get("name").trim(), abbr: values.get("abbr").trim(),
+      position: Number(values.get("position")), parent_id: values.get("parent_id") ? Number(values.get("parent_id")) : null,
+    }), entry ? "Unit updated." : "Unit created.");
+  }
+
+  function rankEditor(entry, rank) {
+    const options = rank && assignedTo(rank).length ? [entry] : data.units;
+    const unitSelect = select("unit_id", options.slice().sort((a, b) => fullUnitName(a).localeCompare(fullUnitName(b)))
+      .map((option) => ({ value: option.id, label: fullUnitName(option) })), rank?.unit_id ?? entry.id);
+    const siblings = localRanks(entry);
+    editDialog(rank ? "Edit rank" : "Add rank", [
+      rosterText("Name", "name", rank?.name, true, 96), rosterText("Abbreviation", "abbr", rank?.abbr, false, 24),
+      field("Unit", unitSelect), rosterNumber("Slots (blank for unlimited)", "capacity", rank?.capacity, 1),
+      rosterNumber("Display order", "position", rank?.position ?? Math.min(10000, (siblings.at(-1)?.position ?? -1) + 1), 0, true),
+    ], "Save rank", (values) => ({
+      action: "save_rank", id: rank?.id, unit_id: Number(values.get("unit_id")), name: values.get("name").trim(),
+      abbr: values.get("abbr").trim(), position: Number(values.get("position")),
+      capacity: values.get("capacity") === "" ? null : Number(values.get("capacity")),
+    }), rank ? "Rank updated." : "Rank created.");
+  }
+
+  function rankSelect(name, initial, include = () => true) {
+    const choices = data.ranks.filter(include).sort((a, b) => {
+      const pathOrder = fullUnitName(unitById(a.unit_id)).localeCompare(fullUnitName(unitById(b.unit_id)));
+      return pathOrder || rosterOrder(a, b);
+    });
+    const control = select(name, [{ value: "", label: "Choose a rank…" }, ...choices.map((rank) => ({
+      value: rank.id, label: rankLabel(rank),
+    }))], initial ?? "");
+    control.required = true;
+    return control;
+  }
+
+  function signedRequirements(assignment, transition) {
+    return data.signoffs.filter((record) => record.assignment_id === assignment.id && record.transition_id === transition.id);
+  }
+
+  function promotionProgress(assignment, transition) {
+    const completed = signedRequirements(assignment, transition);
+    const pending = transition.requirements.filter((requirement) => !completed.some((record) => record.requirement === requirement));
+    const due = Date.parse(assignment.assigned_at) + transition.min_days * 86400000;
+    const days = Math.max(0, Math.ceil((due - Date.now()) / 86400000));
+    return { completed, pending, days };
+  }
+
+  function assignmentEditor({ person, target, assignment, move = false }) {
+    const eligiblePeople = person ? [person] : activeUnassigned().sort((a, b) => rosterName(a).localeCompare(rosterName(b)));
+    if (!eligiblePeople.length) {
+      const form = el("div", "stack", notice("No active unassigned accounts are available."),
+        link("View unassigned accounts", "#roster/unassigned", "button ghost"));
+      const dialog = el("dialog", "roster-dialog panel chrome stack", el("h2", "", "Assign person"), form);
+      dialog.setAttribute("aria-label", "Assign person");
+      form.append(button("Close", () => dialog.close()));
+      dialog.addEventListener("close", () => dialog.remove(), { once: true });
+      view.append(dialog);
+      dialog.showModal();
+      dialog.querySelector("a").addEventListener("click", () => dialog.close());
+      return;
+    }
+    const userSelect = select("user_id", person ? [] : [
+      { value: "", label: "Choose an account…" },
+      ...eligiblePeople.map((entry) => ({ value: entry.id, label: `${rosterName(entry)} (${entry.username})` })),
+    ], "");
+    userSelect.required = true;
+    const rankControl = rankSelect("rank_id", target?.id ?? (move ? null : assignment?.rank_id),
+      (rank) => move ? rank.id !== assignment.rank_id : !assignment || rank.id === assignment.rank_id);
+    const assignmentLabel = move ? "Move assignment" : assignment ? "Edit assignment" : "Assign person";
+    const hint = el("p", "muted roster-hint");
+    const showHint = () => {
+      const destination = rankById(Number(rankControl.value));
+      if (!destination) { hint.textContent = ""; return; }
+      const rule = assignment && data.transitions.find(({ from_rank_id, to_rank_id }) =>
+        from_rank_id === assignment.rank_id && to_rank_id === destination.id);
+      const pending = rule && promotionProgress(assignment, rule);
+      const slots = availableSlots(destination);
+      const lines = [];
+      if (destination.id !== assignment?.rank_id && slots !== Infinity) lines.push(`${slots} open ${slots === 1 ? "slot" : "slots"}.`);
+      if (pending?.pending.length) lines.push(`${pending.pending.length} promotion ${pending.pending.length === 1 ? "requirement needs" : "requirements need"} sign-off.`);
+      if (pending?.days) lines.push(`${pending.days} ${pending.days === 1 ? "day" : "days"} remaining in current rank.`);
+      hint.textContent = lines.join(" ");
+    };
+    showHint();
+    rankControl.addEventListener("change", showHint);
+    editDialog(assignmentLabel, [
+      person ? el("p", "", rosterName(person)) : field("Person", userSelect),
+      target ? el("p", "muted", rankLabel(target)) : field("Rank", rankControl),
+      hint, rosterText("Position (optional)", "billet", assignment?.billet, false, 96),
+      rosterText("Callsign (optional)", "callsign", assignment?.callsign, false, 24),
+    ], "Save assignment", (values) => ({
+      action: "assign", user_id: person?.id ?? Number(values.get("user_id")),
+      rank_id: target?.id ?? Number(values.get("rank_id")), callsign: values.get("callsign").trim(), billet: values.get("billet").trim(),
+    }), move ? "Assignment moved." : "Assignment saved.");
+  }
+
+  function transitionEditor(transition) {
+    const from = rankSelect("from_rank_id", transition?.from_rank_id);
+    const to = rankSelect("to_rank_id", transition?.to_rank_id);
+    const requirements = el("textarea");
+    Object.assign(requirements, { name: "requirements", rows: 5, value: transition?.requirements.join("\n") ?? "" });
+    editDialog(transition ? "Edit promotion path" : "Add promotion path", [
+      field("Current rank", from), field("Promotion rank", to), rosterNumber("Minimum days in rank", "min_days", transition?.min_days ?? 0, 0, true),
+      field("Requirements (one per line)", requirements),
+    ], "Save promotion path", (values) => ({
+      action: "save_transition", id: transition?.id, from_rank_id: Number(values.get("from_rank_id")),
+      to_rank_id: Number(values.get("to_rank_id")), min_days: Number(values.get("min_days")),
+      requirements: values.get("requirements").split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+    }), transition ? "Promotion path updated." : "Promotion path created.");
+  }
+
+  function unitTree(parentId) {
+    const level = el("ul", "roster-unit-tree");
+    for (const entry of children(parentId)) {
+      const selected = unit()?.id === entry.id;
+      const component = link(el("span", "", entry.name), `#roster/${entry.id}`,
+        `roster-unit-link${selected ? " current" : ""}`);
+      if (selected) component.setAttribute("aria-current", "page");
+      if (entry.abbr) component.prepend(el("span", "roster-unit-code", entry.abbr));
+      const descendants = unitTree(entry.id);
+      level.append(el("li", "", component, descendants.childElementCount ? descendants : null));
+    }
+    return level;
+  }
+
+  function strength(ranks) {
+    return {
+      filled: ranks.reduce((count, rank) => count + assignedTo(rank).length, 0),
+      open: ranks.reduce((count, rank) => count + (rank.capacity === null ? 0 : availableSlots(rank)), 0),
+      unlimited: ranks.filter((rank) => rank.capacity === null).length,
+    };
+  }
+
+  function strengthSummary(ranks) {
+    const counts = strength(ranks);
+    const metric = (value, label) => el("div", "roster-metric", el("strong", "", String(value)), el("span", "muted", label));
+    return el("div", "roster-metrics", metric(counts.filled, "Assigned"), metric(counts.open, "Vacant slots"),
+      metric(counts.unlimited, "Unlimited ranks"));
+  }
+
+  function branchCard(entry) {
+    const applicable = data.ranks.filter((rank) => unitPath(unitById(rank.unit_id)).includes(entry));
+    const { filled, open, unlimited } = strength(applicable);
+    return link(el("span", "roster-branch-content", el("span", "roster-branch-mark", entry.abbr || icon("folder")),
+      el("span", "stack", el("strong", "", entry.name), el("span", "muted",
+        `${filled} assigned · ${open} vacant${unlimited ? ` · ${unlimited} unlimited` : ""}`))),
+      `#roster/${entry.id}`, "roster-branch-card panel chrome");
+  }
+
+  function personLink(personId) {
+    return link(rosterName(personById(personId)) ?? `Account #${personId}`, `#roster/person/${personId}`, "roster-person-link");
+  }
+
+  function rosterTable(headers, rows) {
+    const heading = el("tr", "", ...headers.map((name) => {
+      const cell = el("th", "", name);
+      cell.scope = "col";
+      return cell;
+    }));
+    const scroll = el("div", "roster-table-scroll", el("table", "roster-table", el("thead", "", heading), el("tbody", "", ...rows)));
+    scroll.tabIndex = 0;
+    scroll.setAttribute("role", "region");
+    scroll.setAttribute("aria-label", "Roster entries");
+    return scroll;
+  }
+
+  function rosterRow(cells) {
+    return el("tr", "", ...cells.map((value) => el("td", "", value)));
+  }
+
+  function rankPanel(entry, rank) {
+    const assigned = assignedTo(rank).sort((a, b) => (rosterName(personById(a.user_id)) || "").localeCompare(rosterName(personById(b.user_id)) || ""));
+    const vacancies = availableSlots(rank);
+    const occupancy = rank.capacity === null ? `${assigned.length} assigned · Unlimited slots` : `${assigned.length} / ${rank.capacity} filled`;
+    const indicator = rank.capacity === null ? null : el("progress", "roster-occupancy");
+    if (indicator) {
+      indicator.max = Math.max(1, rank.capacity);
+      indicator.value = assigned.length;
+      indicator.setAttribute("aria-label", `${rank.name} occupancy. ${occupancy}`);
+    }
+    const row = (assignment) => {
+      const entry = rosterRow([personLink(assignment.user_id), assignment.billet || "—", assignment.callsign || "—"]);
+      if (data.can_manage && personById(assignment.user_id)?.active) {
+        const person = entry.querySelector("a");
+        person.draggable = true;
+        person.addEventListener("dragstart", (event) => {
+          event.dataTransfer.setData("application/x-site44-assignment", String(assignment.id));
+          event.dataTransfer.effectAllowed = "move";
+        });
+      }
+      return entry;
+    };
+    const peopleTable = assigned.length ? rosterTable(["Person", "Position", "Callsign"], assigned.map(row)) :
+      el("p", "muted", "No personnel assigned.");
+    const head = el("div", "roster-rank-head",
+      el("div", "stack", el("div", "row", el("h3", "", rank.name), rank.abbr ? badge(rank.abbr, "personnel") : null),
+        el("div", "row", el("span", "muted", occupancy), vacancies > 0 && vacancies !== Infinity ? badge(`${vacancies} vacant`, "mint") :
+          vacancies === 0 ? badge("Full", "personnel") : null), indicator),
+      data.can_manage ? el("div", "row roster-actions",
+        vacancies > 0 ? button("Assign person", () => assignmentEditor({ target: rank }), "primary") : null,
+        button("Edit rank", () => rankEditor(entry, rank)),
+        assigned.length === 0 ? button("Remove rank", () => confirmRoster("Remove rank", `Remove ${rank.name} from ${entry.name}?`, "Remove rank",
+          { action: "delete_rank", id: rank.id }, "Rank removed."), "ghost theme-error") : null) : null);
+    if (data.can_manage && vacancies > 0) {
+      head.addEventListener("dragover", (event) => {
+        if (!event.dataTransfer.types.includes("application/x-site44-assignment")) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        head.classList.add("roster-drop-ready");
+      });
+      head.addEventListener("dragleave", (event) => {
+        if (!head.contains(event.relatedTarget)) head.classList.remove("roster-drop-ready");
+      });
+      head.addEventListener("drop", (event) => {
+        head.classList.remove("roster-drop-ready");
+        const key = event.dataTransfer.getData("application/x-site44-assignment");
+        if (!key) return;
+        event.preventDefault();
+        const assignment = data.assignments.find((entry) => String(entry.id) === key);
+        const person = assignment && personById(assignment.user_id);
+        if (person?.active && assignment.rank_id !== rank.id) assignmentEditor({ person, assignment, target: rank, move: true });
+      });
+    }
+    return el("section", "roster-rank stack", head, peopleTable);
+  }
+
+  function organization() {
+    const entry = unit();
+    if (!entry) {
+      const roots = children(null);
+      return panel(panelTitle("Organization", "book"), strengthSummary(data.ranks), roots.length
+        ? el("div", "roster-branch-grid", ...roots.map(branchCard)) : el("p", "muted", "No branches have been added."));
+    }
+    const ranks = localRanks(entry);
+    const subunits = children(entry.id);
+    const breadcrumb = el("nav", "row roster-breadcrumb", link("Organization", "#roster", ""));
+    breadcrumb.setAttribute("aria-label", "Unit path");
+    for (const ancestor of unitPath(entry)) breadcrumb.append(el("span", "muted", "/"), ancestor.id === entry.id
+      ? el("span", "", entry.name) : link(ancestor.name, `#roster/${ancestor.id}`, ""));
+    const region = el("div", "stack roster-unit-view",
+      panel(breadcrumb, panelTitle(entry.name, "book"), strengthSummary(ranks),
+        data.can_manage ? el("div", "row roster-actions", button("Add unit", () => unitEditor(null, entry)),
+          button("Add rank", () => rankEditor(entry, null), "primary"), button("Edit unit", () => unitEditor(entry)),
+          !ranks.length && !subunits.length ? button("Remove unit", () => confirmRoster("Remove unit", `Remove ${entry.name} from the roster?`, "Remove unit",
+            { action: "delete_unit", id: entry.id }, "Unit removed.", entry.parent_id ? `roster/${entry.parent_id}` : "roster"), "ghost theme-error") : null) : null));
+    if (subunits.length) region.append(panel(panelTitle("Subunits", "folder"), el("div", "roster-branch-grid", ...subunits.map(branchCard))));
+    region.append(panel(panelTitle("Ranks and slots", "personnel"), ranks.length ? el("div", "stack", ...ranks.map((rank) => rankPanel(entry, rank)))
+      : el("p", "muted", "No ranks have been added to this unit.")));
+    return region;
+  }
+
+  function peopleDirectory(onlyUnassigned) {
+    const search = input("q", "search", { placeholder: "Search names, callsigns, or assignments…" });
+    const records = el("div", "stack");
+    records.setAttribute("aria-live", "polite");
+    const occupied = new Set(data.assignments.map(({ user_id }) => user_id));
+    const candidates = data.people.filter((person) => onlyUnassigned ? !occupied.has(person.id) : occupied.has(person.id))
+      .sort((a, b) => rosterName(a).localeCompare(rosterName(b)));
+    const refresh = () => {
+      const term = search.value.trim().toLocaleLowerCase();
+      const rows = [];
+      for (const person of candidates) {
+        const account = person.username ? el("span", "muted", person.username) : null;
+        const personCell = el("div", "stack roster-table-person", personLink(person.id), account,
+          !person.active ? badge("Disabled", "error") : null);
+        if (onlyUnassigned) {
+          if (!`${rosterName(person)} ${person.username ?? ""}`.toLocaleLowerCase().includes(term)) continue;
+          rows.push(rosterRow([personCell, person.active && data.ranks.length ? button("Assign person", () => assignmentEditor({ person }), "primary") : "—"]));
+        } else for (const record of assignmentsFor(person)) {
+          const rank = rankById(record.rank_id);
+          if (!rank) continue;
+          const entry = unitById(rank.unit_id);
+          const haystack = [rosterName(person), person.username, rank.name, record.billet, record.callsign, fullUnitName(entry)].join(" ");
+          if (!haystack.toLocaleLowerCase().includes(term)) continue;
+          rows.push(rosterRow([personCell, rank.name, record.billet || "—", entry ? link(fullUnitName(entry), `#roster/${entry.id}`, "") : "—",
+            record.callsign || "—"]));
+        }
+      }
+      const headers = onlyUnassigned ? ["Person", "Action"] : ["Person", "Rank", "Position", "Unit", "Callsign"];
+      records.replaceChildren(rows.length ? rosterTable(headers, rows) : el("p", "muted", term ? "No matching personnel." :
+        onlyUnassigned ? "All accounts have a roster assignment." : "No personnel have been assigned."));
+    };
+    search.addEventListener("input", refresh);
+    refresh();
+    return panel(panelTitle(onlyUnassigned ? "Unassigned accounts" : "Assigned personnel", "personnel"),
+      onlyUnassigned && !data.ranks.length ? notice("Add a rank before assigning personnel.") : null,
+      el("div", "row roster-directory-search", field("Search personnel", search, "search"),
+        onlyUnassigned ? link("Create account", "#personnel/new", "button ghost") : null), records);
+  }
+
+  function historyList(records) {
+    if (!records.length) return el("p", "muted", "No roster activity has been recorded.");
+    const verbs = { assign: "Assigned", move: "Moved", unassign: "Unassigned", profile: "Updated assignment", sign_off: "Signed off", revoke_sign_off: "Revoked sign-off" };
+    return el("ol", "list roster-history", ...records.map((record) => {
+      const person = personById(record.user_id);
+      const actor = rosterName(personById(record.actor_id)) ?? (record.actor_id ? `Account #${record.actor_id}` : "System");
+      const from = record.from_rank_name || rankById(record.from_rank_id)?.name;
+      const to = record.to_rank_name || rankById(record.to_rank_id)?.name;
+      const summary = [from && to && from !== to ? `${from} → ${to}` : to || from,
+        record.billet, record.callsign, record.requirement].filter(Boolean).join(" · ");
+      return el("li", "list-item chrome stack", el("div", "row roster-history-title",
+        el("strong", "", verbs[record.action] ?? record.action.replaceAll("_", " ")),
+        person ? personLink(person.id) : el("span", "", `Account #${record.user_id}`)),
+        summary ? el("span", "", summary) : null, el("span", "muted", `${dateLabel(record.at)} · ${actor}`));
+    }));
+  }
+
+  function promotionChecklist(person, assignment, transition) {
+    const destination = rankById(transition.to_rank_id);
+    if (!destination) return null;
+    const { completed, pending, days } = promotionProgress(assignment, transition);
+    const full = availableSlots(destination) === 0;
+    const ready = !pending.length && !days && !full;
+    const signed = (requirement) => completed.find((record) => record.requirement === requirement);
+    const showProgress = data.can_manage;
+    const requirements = transition.requirements.map((requirement) => {
+      const signoff = signed(requirement);
+      const action = signoff ? "revoke_sign_off" : "sign_off";
+      const label = signoff ? "Revoke sign-off" : "Sign off";
+      const details = signoff ? [rosterName(personById(signoff.actor_id)), dateLabel(signoff.at)].filter(Boolean).join(" · ") : null;
+      return el("li", "roster-checklist-item", el("div", "stack", el("span", "", requirement),
+        showProgress ? el("div", "row", badge(signoff ? "Signed off" : "Pending", signoff ? "mint" : "personnel"),
+          details ? el("span", "muted", details) : null) : null),
+        showProgress && person.active ? button(label, () => confirmRoster(label, `${requirement} · ${rosterName(person)}`, label,
+          { action, assignment_id: assignment.id, transition_id: transition.id, requirement },
+          signoff ? "Sign-off revoked." : "Requirement signed off.")) : null);
+    });
+    return el("section", "stack roster-progression", el("div", "row", el("h3", "", destination.name),
+      showProgress ? badge(ready ? "Eligible" : "Pending", ready ? "mint" : "personnel") : null),
+      el("span", "muted", rankLabel(destination)),
+      transition.min_days ? el("p", "", showProgress ? (days ? `${days} ${days === 1 ? "day" : "days"} remaining in the current rank.` :
+        `Minimum ${transition.min_days} days in rank completed.`) : `Minimum days in rank: ${transition.min_days}`) : null,
+      showProgress && full ? el("p", "muted", "The destination rank is full.") : null,
+      requirements.length ? el("ul", "list", ...requirements) : el("p", "muted", "No qualification checklist for this path."),
+      showProgress && ready && person.active ? button("Promote", () => confirmRoster("Promote", `Move ${rosterName(person)} to ${rankLabel(destination)}?`, "Promote", {
+        action: "assign", user_id: person.id, rank_id: destination.id, callsign: assignment.callsign, billet: assignment.billet,
+      }, "Promotion recorded."), "primary") : null);
+  }
+
+  function personProfile(person) {
+    const assigned = assignmentsFor(person);
+    const content = el("div", "stack", panel(panelTitle(rosterName(person), "personnel"),
+      el("div", "row", person.username ? el("span", "muted", person.username) : null,
+        !person.active ? badge("Disabled", "error") : null,
+        data.can_manage ? link("Manage account", `#personnel/${person.id}`, "button ghost") : null,
+        data.can_manage && person.active && !assigned.length && data.ranks.length
+          ? button("Assign person", () => assignmentEditor({ person }), "primary") : null),
+      assigned.length ? null : el("p", "muted", "This account has no roster assignment.")));
+    for (const assignment of assigned) {
+      const rank = rankById(assignment.rank_id);
+      if (!rank) continue;
+      const entry = unitById(rank.unit_id);
+      const details = el("dl", "roster-fields");
+      for (const [label, value] of [
+        ["Rank", rank.name], ["Unit", entry ? link(fullUnitName(entry), `#roster/${entry.id}`, "") : "—"],
+        ["Position", assignment.billet || "—"], ["Callsign", assignment.callsign || "—"], ["Assigned", dateLabel(assignment.assigned_at)],
+      ]) details.append(el("div", "", el("dt", "muted", label), el("dd", "", value)));
+      content.append(panel(panelTitle("Current assignment", "book"), details, data.can_manage ? el("div", "row roster-actions",
+        person.active ? button("Edit assignment", () => assignmentEditor({ person, target: rank, assignment })) : null,
+        person.active && data.ranks.length > 1 ? button("Move assignment", () => assignmentEditor({ person, assignment, move: true })) : null,
+        button("Remove assignment", () => confirmRoster("Remove assignment", `Remove ${rosterName(person)} from ${rankLabel(rank)}?`, "Remove assignment",
+          { action: "unassign", id: assignment.id }, "Assignment removed."), "ghost theme-error")) : null));
+      const transitions = data.transitions.filter(({ from_rank_id }) => from_rank_id === rank.id);
+      content.append(panel(panelTitle("Promotion requirements", "document"), transitions.length
+        ? el("div", "stack", ...transitions.map((entry) => promotionChecklist(person, assignment, entry)))
+        : el("p", "muted", "No promotion path has been configured from this rank.")));
+    }
+    if (data.can_manage) content.append(panel(panelTitle("Assignment history", "document"), historyList(data.history.filter((record) => record.user_id === person.id))));
+    return content;
+  }
+
+  function promotionCatalog() {
+    const paths = data.transitions.map((transition) => {
+      const from = rankById(transition.from_rank_id);
+      const to = rankById(transition.to_rank_id);
+      if (!from || !to) return null;
+      return el("li", "list-item chrome stack roster-path", el("h3", "", `${from.name} → ${to.name}`),
+        el("p", "muted", `${rankLabel(from)} → ${rankLabel(to)}`),
+        transition.min_days ? el("p", "", `Minimum days in rank: ${transition.min_days}`) : null,
+        transition.requirements.length ? el("ul", "roster-requirements", ...transition.requirements.map((requirement) => el("li", "", requirement))) :
+          el("p", "muted", "No qualification checklist."),
+        data.can_manage ? el("div", "row", button("Edit promotion path", () => transitionEditor(transition)),
+          button("Remove promotion path", () => confirmRoster("Remove promotion path", `Remove the path from ${from.name} to ${to.name}?`, "Remove promotion path",
+            { action: "delete_transition", id: transition.id }, "Promotion path removed."), "ghost theme-error")) : null);
+    });
+    return panel(panelTitle("Promotion paths", "document"),
+      data.can_manage && data.ranks.length > 1 ? button("Add promotion path", () => transitionEditor(null), "primary") : null,
+      paths.length ? el("ul", "list", ...paths) : el("p", "muted", "No promotion paths have been configured."));
+  }
+
+  function paint() {
+    if (!view.isConnected) return;
+    const targetUnit = unit();
+    const unassigned = activeUnassigned().length;
+    const viewingOrganization = section === undefined || Boolean(targetUnit);
+    const activePerson = section === "person" ? data.people.find((entry) => String(entry.id) === detail) : null;
+    const tree = unitTree(null);
+    const structure = panel(panelTitle("Branches", "folder"), tree.childElementCount ? tree : el("p", "muted", "No branches available."),
+      data.can_manage ? button("New branch", () => unitEditor(null, null), "primary") : null);
+    structure.classList.add("roster-structure");
+    const tabs = el("nav", "row roster-nav", rosterSectionLink("Organization", "#roster", viewingOrganization),
+      rosterSectionLink("Assigned personnel", "#roster/people", section === "people" || section === "person"),
+      data.can_manage ? rosterSectionLink(`Unassigned (${unassigned})`, "#roster/unassigned", section === "unassigned") : null,
+      rosterSectionLink("Promotions", "#roster/promotions", section === "promotions"),
+      data.can_manage ? rosterSectionLink("History", "#roster/history", section === "history") : null);
+    tabs.setAttribute("aria-label", "Roster views");
+    let content;
+    if (viewingOrganization) content = organization();
+    else if (section === "people") content = peopleDirectory(false);
+    else if (section === "unassigned" && data.can_manage) content = peopleDirectory(true);
+    else if (section === "person" && activePerson) content = personProfile(activePerson);
+    else if (section === "promotions") content = promotionCatalog();
+    else if (section === "history" && data.can_manage) content = panel(panelTitle("Roster history", "document"), historyList(data.history));
+    else content = notice("Roster entry not found.", true);
+    view.replaceChildren(pageTitle("Roster", "Browse the Site-44 organization, staffing, and promotion paths.", "book"), tabs,
+      el("div", "stack", resultMessage ? notice(resultMessage) : null), el("div", "roster-layout", structure, content));
+  }
+
+  paint();
+}

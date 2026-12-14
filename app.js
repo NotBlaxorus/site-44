@@ -6,11 +6,12 @@ const sessionKey = `site44-session:${apiBase}`;
 const pages = {
   overview: "Overview",
   files: "Archives",
+  roster: "Roster",
   comms: "Comms",
   personnel: "Personnel",
   account: "My Account",
 };
-const pageIcons = { overview: "home", files: "folder", comms: "comms", personnel: "personnel", account: "account" };
+const pageIcons = { overview: "home", files: "folder", roster: "book", comms: "comms", personnel: "personnel", account: "account" };
 
 let user = null;
 let sessionToken = apiBase ? sessionStorage.getItem(sessionKey) ?? "" : "";
@@ -533,6 +534,7 @@ async function render() {
   try {
     switch (page) {
       case "files": await showFiles(view, id, mode, category); break;
+      case "roster": await showRoster(view, id, mode); break;
       case "comms": await showComms(view); break;
       case "personnel": await showPersonnel(view, id); break;
       case "account": showOwnAccount(view); break;
