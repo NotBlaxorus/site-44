@@ -36,6 +36,11 @@ async function showRoster(view, section, detail) {
   };
   const fullUnitName = (entry) => unitPath(entry).map(({ name }) => name).join(" / ");
   const rankLabel = (rank) => `${fullUnitName(unitById(rank.unit_id))} / ${rank.name}`;
+  const rankEligible = (person, rank, explicit = false) => {
+    const path = unitPath(unitById(rank.unit_id));
+    return path.some(({ id }) => person?.rank_branch_ids?.includes(id)) ||
+      (explicit && !path.some(({ account_branch }) => account_branch));
+  };
   const availableSlots = (rank) => rank.capacity === null ? Infinity : Math.max(0, rank.capacity - assignedTo(rank).length);
   const activeUnassigned = () => {
     const assigned = new Set(data.assignments.map(({ user_id }) => user_id));
@@ -126,18 +131,28 @@ async function showRoster(view, section, detail) {
     return { completed, pending, days };
   }
 
+  function assignmentUnavailable(title, message, person) {
+    const accounts = person ? link("Manage account", `#personnel/${person.id}`, "button ghost") :
+      link("View unassigned accounts", "#roster/unassigned", "button ghost");
+    const dialog = el("dialog", "roster-dialog panel chrome stack", el("h2", "", title), notice(message));
+    dialog.setAttribute("aria-label", title);
+    dialog.append(el("div", "row", accounts, button("Close", () => dialog.close())));
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    accounts.addEventListener("click", () => dialog.close());
+    view.append(dialog);
+    dialog.showModal();
+  }
+
   function assignmentEditor({ person, target, assignment, move = false }) {
-    const eligiblePeople = person ? [person] : activeUnassigned().sort((a, b) => accountLabel(a).localeCompare(accountLabel(b)));
-    if (!eligiblePeople.length) {
-      const form = el("div", "stack", notice("No active unassigned accounts are available."),
-        link("View unassigned accounts", "#roster/unassigned", "button ghost"));
-      const dialog = el("dialog", "roster-dialog panel chrome stack", el("h2", "", "Assign person"), form);
-      dialog.setAttribute("aria-label", "Assign person");
-      form.append(button("Close", () => dialog.close()));
-      dialog.addEventListener("close", () => dialog.remove(), { once: true });
-      view.append(dialog);
-      dialog.showModal();
-      dialog.querySelector("a").addEventListener("click", () => dialog.close());
+    const assignmentLabel = move ? "Move assignment" : assignment ? "Edit assignment" : "Assign person";
+    if (person && target && target.id !== assignment?.rank_id && !rankEligible(person, target, true)) {
+      assignmentUnavailable(assignmentLabel, "This account needs the destination branch in Personnel before it can move to this rank.", person);
+      return;
+    }
+    const eligiblePeople = person ? [] : activeUnassigned().filter((entry) => target && rankEligible(entry, target, true))
+      .sort((a, b) => accountLabel(a).localeCompare(accountLabel(b)));
+    if (!person && !eligiblePeople.length) {
+      assignmentUnavailable(assignmentLabel, "No active unassigned accounts are eligible for this rank.");
       return;
     }
     const userSelect = select("user_id", person ? [] : [
@@ -145,12 +160,17 @@ async function showRoster(view, section, detail) {
       ...eligiblePeople.map((entry) => ({ value: entry.id, label: `${entry.displayName || entry.username} (${entry.username})` })),
     ], "");
     userSelect.required = true;
-    const rankControl = rankSelect("rank_id", target?.id ?? (move ? null : assignment?.rank_id),
-      (rank) => move ? rank.id !== assignment.rank_id : !assignment || rank.id === assignment.rank_id);
-    const assignmentLabel = move ? "Move assignment" : assignment ? "Edit assignment" : "Assign person";
+    const rankControl = target ? null : rankSelect("rank_id", null,
+      (rank) => rank.id !== assignment?.rank_id && rankEligible(person, rank));
+    if (rankControl?.options.length === 1) {
+      assignmentUnavailable(assignmentLabel, person.rank_branch_ids?.length ?
+        "There are no available rank choices in this account's eligible branches." :
+        "Add a branch role for this account in Personnel before choosing a rank here.", person);
+      return;
+    }
     const hint = el("p", "muted roster-hint");
     const showHint = () => {
-      const destination = rankById(Number(rankControl.value));
+      const destination = target ?? rankById(Number(rankControl.value));
       if (!destination) { hint.textContent = ""; return; }
       const rule = assignment && data.transitions.find(({ from_rank_id, to_rank_id }) =>
         from_rank_id === assignment.rank_id && to_rank_id === destination.id);
@@ -163,7 +183,7 @@ async function showRoster(view, section, detail) {
       hint.textContent = lines.join(" ");
     };
     showHint();
-    rankControl.addEventListener("change", showHint);
+    rankControl?.addEventListener("change", showHint);
     editDialog(assignmentLabel, [
       person ? el("p", "", accountLabel(person)) : field("Person", userSelect),
       target ? el("p", "muted", rankLabel(target)) : field("Rank", rankControl),
@@ -391,7 +411,8 @@ async function showRoster(view, section, detail) {
     if (!destination) return null;
     const { completed, pending, days } = promotionProgress(assignment, transition);
     const full = availableSlots(destination) === 0;
-    const ready = !pending.length && !days && !full;
+    const eligible = rankEligible(person, destination, true);
+    const ready = eligible && !pending.length && !days && !full;
     const signed = (requirement) => completed.find((record) => record.requirement === requirement);
     const showProgress = data.can_manage;
     const requirements = transition.requirements.map((requirement) => {
@@ -412,6 +433,7 @@ async function showRoster(view, section, detail) {
       transition.min_days ? el("p", "", showProgress ? (days ? `${days} ${days === 1 ? "day" : "days"} remaining in the current rank.` :
         `Minimum ${transition.min_days} days in rank completed.`) : `Minimum days in rank: ${transition.min_days}`) : null,
       showProgress && full ? el("p", "muted", "The destination rank is full.") : null,
+      showProgress && !eligible ? el("p", "muted", "The account needs the destination branch in Personnel.") : null,
       requirements.length ? el("ul", "list", ...requirements) : el("p", "muted", "No qualification checklist for this path."),
       showProgress && ready && person.active ? button("Promote", () => confirmRoster("Promote", `Move ${accountLabel(person)} to ${rankLabel(destination)}?`, "Promote", {
         action: "assign", user_id: person.id, rank_id: destination.id, callsign: assignment.callsign, billet: assignment.billet,
