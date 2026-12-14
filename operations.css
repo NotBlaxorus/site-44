@@ -21,13 +21,25 @@
 .schedule-day.button.outside { color: var(--muted); background: #0b171c; }
 .schedule-day.button[aria-current="date"] { color: var(--tone); border-color: var(--tone); }
 .schedule-day.button.active { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 23%, #0b1821); }
+.schedule-day.button.has-plans {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 33%, #102026);
+  box-shadow: inset 0 .17rem 0 var(--tone);
+  color: var(--text);
+  font-weight: 700;
+}
+.schedule-day.button.has-plans.active { box-shadow: inset 0 0 0 2px var(--tone); }
+.schedule-calendar-key { display: flex; align-items: center; gap: .45rem; font-size: .75rem; color: var(--muted); }
+.schedule-calendar-key::before { content: ""; width: .7rem; height: .7rem; border-radius: 2px; background: var(--tone); }
 .schedule-day-count {
   border: 1px solid color-mix(in srgb, var(--tone) 75%, #1e3539);
   border-radius: 3px;
   padding: .01rem .28rem;
-  color: var(--tone);
+  background: var(--tone);
+  color: #152620;
   font-size: .68rem;
 }
+.schedule-day-count.cancelled { border-color: #6b7d7c; color: var(--muted); background: #152329; }
 .schedule-day-titles { width: 100%; min-width: 0; display: grid; gap: .15rem; font-size: .66rem; color: var(--muted); }
 .schedule-day-titles span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .schedule-jump, .schedule-inline-form { align-items: end; }
@@ -43,6 +55,8 @@
 .schedule-event-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: .7rem; margin: 0; }
 .schedule-event-fields dt { font-size: .76rem; }
 .schedule-event-fields dd { margin: .14rem 0 0; overflow-wrap: anywhere; }
+.schedule-time-grid { grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); }
+.schedule-time-fields > .grid { grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); }
 .schedule-brief { white-space: pre-wrap; overflow-wrap: anywhere; }
 .schedule-attendee { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .38rem .68rem; }
 .schedule-attendee > .stack { --stack: .16rem; }
