@@ -255,7 +255,7 @@ function showArchiveDocument(view, record, branch, category) {
   }
   view.replaceChildren(pageTitle(record.title), actions, feedback,
     el("div", "row archive-metadata", badge(branch?.name || roleLabel(record.branch), "files"),
-      category ? badge(category.name, "files") : null, badge(`Level ${record.clearance}`),
+      category ? badge(category.name, "files") : null, clearanceBadge(record.clearance),
       badge(record.status === "published" ? "Published" : "Draft", record.status === "published" ? "personnel" : "comms")),
     archiveSheet(el("h2", "archive-doc-title", record.title),
       el("p", "archive-byline", [record.author, dateLabel(record.updated_at)].filter(Boolean).join(" · ")),
@@ -303,7 +303,7 @@ function showArchiveEditor(view, record, collection, branchContext, categoryCont
     maxLength: 20000, value: record?.body ?? "", placeholder: "Write the contents of this file…" });
   const branch = select("branch", branchOptions(branches), branchContext?.id || record?.branch);
   const category = select("category", []);
-  const clearance = select("clearance", levelOptions(user.admin ? Infinity : user.level), record?.clearance ?? user.level);
+  const clearance = select("clearance", levelOptions(user.level), record?.clearance ?? user.level);
   const fillCategories = (wanted) => {
     const options = collection.archive_branches.find((entry) => entry.id === branch.value)?.categories ?? [];
     category.replaceChildren(...options.map(({ id, name }) => Object.assign(el("option", "", name), { value: id })));

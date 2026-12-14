@@ -84,6 +84,10 @@ function badge(label, theme = "mint") {
   return el("span", `badge theme-${theme}`, label);
 }
 
+function clearanceBadge(level) {
+  return el("span", `badge clearance-badge clearance-${level}`, `Level ${level}`);
+}
+
 function panelTitle(title, image) {
   const heading = typeof title === "string" ? el("h2", "", title) : title;
   return el("header", "panel-title", image ? icon(image) : null, heading, icon("slashes", "slashes"));
@@ -268,7 +272,8 @@ function documentRow(document) {
   return el("li", "list-item chrome record-row",
     icon("document", "record-icon"),
     el("div", "record-info", item, el("span", "muted", roleLabel(document.branch)),
-      el("div", "row", badge(`Level ${document.clearance}`), badge(published ? "Published" : "Draft", published ? "personnel" : "comms"))));
+      el("div", "row", badge(published ? "Published" : "Draft", published ? "personnel" : "comms"))),
+    clearanceBadge(document.clearance));
 }
 
 function overviewCard(theme, title, description, action, href) {

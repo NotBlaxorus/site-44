@@ -248,13 +248,24 @@ button:disabled { cursor: wait; opacity: .65; }
   background: linear-gradient(116deg, #14252a, #081419 70%);
   overflow-wrap: anywhere;
 }
-.record-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .66rem; }
+.record-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .66rem; }
 .record-row:hover { --edge: var(--cyan); }
 .record-icon { width: 2.18rem; height: 2.18rem; }
 .record-info { display: grid; min-width: 0; gap: .03rem; font-size: .82rem; }
 .record-info a { color: var(--cyan); font-weight: 600; width: fit-content; max-width: 100%; }
 .record-info .muted { line-height: 1.25; }
 .record-info .row { gap: .32rem .49rem; margin-top: .12rem; }
+.badge.clearance-badge {
+  --tone: var(--keycard, var(--mint));
+  border-inline-start: .24rem solid var(--tone);
+  color: #f4efe1;
+  white-space: nowrap;
+}
+.clearance-1 { --keycard: #fcfc04; }
+.clearance-2 { --keycard: #fcc404; }
+.clearance-3 { --keycard: #fc9404; }
+.clearance-4 { --keycard: #f45404; }
+.clearance-5 { --keycard: #bc0404; }
 .search-panel {
   display: flex;
   align-items: end;
