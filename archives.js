@@ -23,7 +23,7 @@ async function showFiles(view, id, mode, categoryId) {
   const branches = collection.archive_branches;
   if (id === "new") {
     if (!collection.can_create) throw new Error("Your account cannot create a draft.");
-    const branch = branches.find((entry) => entry.id === mode);
+    const branch = branches.find((entry) => entry.id === mode && entry.id !== "mtf");
     showArchiveEditor(view, null, collection, branch, branch?.categories.find((entry) => entry.id === categoryId));
     return;
   }
@@ -45,7 +45,7 @@ async function showFiles(view, id, mode, categoryId) {
 
   const cards = el("div", "archive-grid");
   if (!branch) {
-    for (const entry of branches) {
+    for (const entry of branches.filter(({ id: branchId }) => branchId !== "mtf")) {
       cards.append(archiveCard(entry.name, archivePath(entry.id), archiveIcon("branch", entry.id)));
     }
   } else if (!category) {
@@ -55,7 +55,7 @@ async function showFiles(view, id, mode, categoryId) {
     }
   }
 
-  const draftAllowed = collection.can_create && (!branch || collection.branches.some((entry) => entry.id === branch.id));
+  const draftAllowed = collection.can_create && (!branch || branch.id !== "mtf" && collection.branches.some((entry) => entry.id === branch.id));
   const draftPath = `#files/new${branch ? `/${branch.id}` : ""}${category ? `/${category.id}` : ""}`;
   const search = input("search", "search", { placeholder: "Search by title, category, or status…" });
   const listing = el("div", "stack");
@@ -293,7 +293,7 @@ window.addEventListener("beforeprint", () => {
 });
 
 function showArchiveEditor(view, record, collection, branchContext, categoryContext) {
-  const branches = collection.branches.slice();
+  const branches = collection.branches.filter(({ id }) => id !== "mtf" || record?.branch === "mtf");
   if (record && !branches.some(({ id }) => id === record.branch)) {
     branches.push({ id: record.branch, name: branchContext?.name || roleLabel(record.branch) });
   }

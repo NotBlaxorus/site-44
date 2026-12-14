@@ -41,7 +41,7 @@
 .roster-branch-card { padding: .63rem; text-decoration: none; color: var(--text); }
 .roster-branch-card:hover { --edge: var(--roster); box-shadow: inset 0 0 1.3rem #f58caa33; }
 .roster-branch-card:focus-visible { outline-offset: -4px; }
-.roster-branch-content { display: grid; grid-template-columns: minmax(3.2rem, auto) minmax(0, 1fr); align-items: center; gap: .62rem; }
+.roster-branch-content { display: flex; align-items: center; gap: .62rem; }
 .roster-branch-content > .stack { gap: .16rem; font-size: .9rem; overflow-wrap: anywhere; }
 .roster-branch-content .muted { font-size: .75rem; }
 .roster-branch-mark {
@@ -76,6 +76,7 @@
 }
 .roster-rank-head.roster-drop-ready { outline: 2px dashed var(--roster); outline-offset: .16rem; }
 .roster-rank h3, .roster-path h3, .roster-progression h3 { margin: 0; font: 700 1rem/1.28 var(--mono); overflow-wrap: anywhere; }
+.roster-rank-icon { width: 2rem; height: 2rem; flex: none; object-fit: contain; }
 .roster-rank-head > .stack { gap: .22rem; }
 .roster-rank .muted, .roster-progression .muted, .roster-path .muted { font-size: .78rem; }
 .roster-occupancy { display: block; height: .37rem; width: min(100%, 12rem); accent-color: var(--roster); }
@@ -90,6 +91,7 @@
 .roster-person-link { font-weight: 700; }
 .roster-directory-search { align-items: end; }
 .roster-directory-search .field-label { flex: 1 1 13rem; max-width: 32rem; }
+.roster-unit-view select[name="rank-order"] { max-width: 15rem; }
 .roster-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .7rem; margin: 0; }
 .roster-fields dt { font-size: .75rem; }
 .roster-fields dd { margin: .15rem 0 0; overflow-wrap: anywhere; }

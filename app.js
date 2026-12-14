@@ -7,11 +7,13 @@ const pages = {
   overview: "Overview",
   files: "Archives",
   roster: "Roster",
+  calendar: "Calendar",
+  operations: "Operations",
   comms: "Comms",
   personnel: "Personnel",
   account: "My Account",
 };
-const pageIcons = { overview: "home", files: "folder", roster: "roster", comms: "comms", personnel: "personnel", account: "account" };
+const pageIcons = { overview: "home", files: "folder", roster: "roster", calendar: "book", operations: "document", comms: "comms", personnel: "personnel", account: "account" };
 
 let user = null;
 let sessionToken = apiBase ? sessionStorage.getItem(sessionKey) ?? "" : "";
@@ -161,7 +163,9 @@ async function api(path, method = "GET", body) {
       renderLogin("Your session expired. Sign in again.");
     }
   }
-  throw new Error(typeof data.error === "string" ? data.error : `Request failed (${response.status}).`);
+  throw Object.assign(new Error(typeof data.error === "string" ? data.error : `Request failed (${response.status}).`), {
+    code: data.code,
+  });
 }
 
 function submitForm(form, action, label, image = "", variant = "primary") {
@@ -384,7 +388,15 @@ async function showComms(view) {
     try {
       await api(selected, "POST", { body: values.get("body").trim() });
     } catch (error) {
-      if (active === generation) throw error;
+      if (active !== generation || !view.isConnected) return;
+      if (error.code !== "comms_content_blocked") throw error;
+      const dialog = el("dialog", "roster-dialog panel chrome stack",
+        el("h2", "", "Transmission returned"), notice(error.message, true));
+      dialog.setAttribute("aria-label", "Transmission returned");
+      dialog.append(button("Revise message", () => dialog.close(), "primary"));
+      dialog.addEventListener("close", () => { dialog.remove(); body.focus(); }, { once: true });
+      view.append(dialog);
+      dialog.showModal();
       return;
     }
     if (active === generation) {
@@ -394,7 +406,7 @@ async function showComms(view) {
     }
   }, "Send", "", "ghost theme-personnel");
 
-  const channelButtons = channels.map(({ id, name }) =>
+  const channelButtons = channels.filter(({ id }) => id !== "mtf").map(({ id, name }) =>
     threadButton(name, `/comms/channels/${encodeURIComponent(id)}/messages`));
   const accounts = el("div", "stack");
   const query = input("q", "search", { placeholder: "Name or username", maxLength: 80 });
@@ -472,7 +484,7 @@ function showAccountEditor(view, account) {
   });
   const clearance = select("level", levelOptions(), account?.level ?? 1);
   const roles = el("fieldset", "stack", el("legend", "", "Branch roles"),
-    el("div", "grid", ...metadata.roles.map(({ id, label }) => el("label", "row",
+    el("div", "grid", ...metadata.roles.filter(({ id }) => id !== "mtf" || account?.roles.includes("mtf")).map(({ id, label }) => el("label", "row",
       input("roles", "checkbox", { value: id, checked: account?.roles.includes(id) ?? false }), label))));
   const status = el("fieldset", "stack", el("legend", "", "Account access"),
     el("label", "row", input("active", "checkbox", { checked: account?.active ?? true }), "Account enabled"),
@@ -539,6 +551,8 @@ async function render() {
     switch (page) {
       case "files": await showFiles(view, id, mode, category); break;
       case "roster": await showRoster(view, id, mode); break;
+      case "calendar": await showCalendar(view, id, mode); break;
+      case "operations": await showOperations(view, id, mode, category); break;
       case "comms": await showComms(view); break;
       case "personnel": await showPersonnel(view, id); break;
       case "account": showOwnAccount(view); break;

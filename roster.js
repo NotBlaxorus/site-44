@@ -18,24 +18,42 @@ function rosterNumber(label, name, value, min = 0, required = false) {
   return field(label, input(name, "number", { value: value ?? "", min, max: 10000, required, step: 1 }));
 }
 
+const securityRankIcons = {
+  private: "private", pvt: "private", "private first class": "pfc", pfc: "pfc", specialist: "spc", spc: "spc",
+  "lance corporal": "lcpl", lcpl: "lcpl", corporal: "cpl", cpl: "cpl", sergeant: "sgt", sgt: "sgt",
+  "staff sergeant": "ssgt", ssgt: "ssgt", "sergeant first class": "sfc", sfc: "sfc", "master sergeant": "msgt", msgt: "msgt",
+  lieutenant: "lt", lt: "lt", captain: "captain", capt: "captain", cpt: "captain", major: "major", maj: "major",
+};
+
 async function showRoster(view, section, detail) {
   let data = await api("/roster");
   let resultMessage = "";
-  const unit = () => data.units.find((entry) => String(entry.id) === section);
+  const legacyGrouping = (entry) => entry?.account_branch === "mtf";
+  const unit = () => data.units.find((entry) => String(entry.id) === section && !legacyGrouping(entry));
   const rankById = (id) => data.ranks.find((rank) => rank.id === id);
   const unitById = (id) => data.units.find((entry) => entry.id === id);
   const personById = (id) => data.people.find((person) => person.id === id);
   const assignmentsFor = (person) => data.assignments.filter((assignment) => assignment.user_id === person.id);
   const assignedTo = (rank) => data.assignments.filter((assignment) => assignment.rank_id === rank.id);
   const localRanks = (entry) => data.ranks.filter((rank) => rank.unit_id === entry.id).sort(rosterOrder);
-  const children = (parent) => data.units.filter((entry) => entry.parent_id === parent).sort(rosterOrder);
+  const children = (parent) => data.units.filter((entry) => entry.parent_id === parent)
+    .flatMap((entry) => legacyGrouping(entry) ? children(entry.id) : [entry]).sort(rosterOrder);
   const unitPath = (entry) => {
     const path = [];
     for (let current = entry; current && !path.includes(current); current = unitById(current.parent_id)) path.unshift(current);
     return path;
   };
-  const fullUnitName = (entry) => unitPath(entry).map(({ name }) => name).join(" / ");
-  const rankLabel = (rank) => `${fullUnitName(unitById(rank.unit_id))} / ${rank.name}`;
+  const fullUnitName = (entry) => unitPath(entry).filter((ancestor) => !legacyGrouping(ancestor)).map(({ name }) => name).join(" / ");
+  const rankLabel = (rank) => [fullUnitName(unitById(rank.unit_id)), rank.name].filter(Boolean).join(" / ");
+  function rankIcon(rank) {
+    if (!unitPath(unitById(rank.unit_id)).some(({ account_branch }) => account_branch === "security")) return null;
+    const lookup = (value) => Object.hasOwn(securityRankIcons, value.toLowerCase()) ? securityRankIcons[value.toLowerCase()] : null;
+    const key = lookup(rank.abbr) || lookup(rank.name);
+    if (!key) return null;
+    const image = archiveIcon("security-rank", key);
+    image.className = "roster-rank-icon";
+    return image;
+  }
   const rankEligible = (person, rank, explicit = false) => {
     const path = unitPath(unitById(rank.unit_id));
     return path.some(({ id }) => person?.rank_branch_ids?.includes(id)) ||
@@ -77,10 +95,11 @@ async function showRoster(view, section, detail) {
   }
 
   function unitEditor(entry, parent) {
-    const canBeParent = data.units.filter((option) => !entry || !unitPath(option).includes(entry))
+    const canBeParent = data.units.filter((option) => (!legacyGrouping(option) || option.id === entry?.parent_id) &&
+      (!entry || !unitPath(option).includes(entry)))
       .sort((a, b) => fullUnitName(a).localeCompare(fullUnitName(b)));
     const parentSelect = select("parent_id", [{ value: "", label: "None (top-level branch)" },
-      ...canBeParent.map((option) => ({ value: option.id, label: fullUnitName(option) }))], entry?.parent_id ?? parent?.id ?? "");
+      ...canBeParent.map((option) => ({ value: option.id, label: fullUnitName(option) || "Existing parent" }))], entry?.parent_id ?? parent?.id ?? "");
     const neighbors = children(entry?.parent_id ?? parent?.id ?? null);
     editDialog(entry ? "Edit unit" : parent ? "Add unit" : "New branch", [
       rosterText("Name", "name", entry?.name, true, 96), rosterText("Abbreviation", "abbr", entry?.abbr, false, 24),
@@ -92,7 +111,7 @@ async function showRoster(view, section, detail) {
   }
 
   function rankEditor(entry, rank) {
-    const options = rank && assignedTo(rank).length ? [entry] : data.units;
+    const options = rank && assignedTo(rank).length ? [entry] : data.units.filter((option) => !legacyGrouping(option));
     const unitSelect = select("unit_id", options.slice().sort((a, b) => fullUnitName(a).localeCompare(fullUnitName(b)))
       .map((option) => ({ value: option.id, label: fullUnitName(option) })), rank?.unit_id ?? entry.id);
     const siblings = localRanks(entry);
@@ -108,7 +127,7 @@ async function showRoster(view, section, detail) {
   }
 
   function rankSelect(name, initial, include = () => true) {
-    const choices = data.ranks.filter(include).sort((a, b) => {
+    const choices = data.ranks.filter((rank) => (rank.id === initial || !legacyGrouping(unitById(rank.unit_id))) && include(rank)).sort((a, b) => {
       const pathOrder = fullUnitName(unitById(a.unit_id)).localeCompare(fullUnitName(unitById(b.unit_id)));
       return pathOrder || rosterOrder(a, b);
     });
@@ -217,7 +236,7 @@ async function showRoster(view, section, detail) {
       const component = link(el("span", "", entry.name), `#roster/${entry.id}`,
         `roster-unit-link${selected ? " current" : ""}`);
       if (selected) component.setAttribute("aria-current", "page");
-      if (entry.abbr) component.prepend(el("span", "roster-unit-code", entry.abbr));
+      if (parentId !== null && entry.abbr) component.prepend(el("span", "roster-unit-code", entry.abbr));
       const descendants = unitTree(entry.id);
       level.append(el("li", "", component, descendants.childElementCount ? descendants : null));
     }
@@ -239,10 +258,10 @@ async function showRoster(view, section, detail) {
       metric(counts.unlimited, "Unlimited ranks"));
   }
 
-  function branchCard(entry) {
+  function branchCard(entry, topLevel = false) {
     const applicable = data.ranks.filter((rank) => unitPath(unitById(rank.unit_id)).includes(entry));
     const { filled, open, unlimited } = strength(applicable);
-    return link(el("span", "roster-branch-content", el("span", "roster-branch-mark", entry.abbr || icon("folder")),
+    return link(el("span", "roster-branch-content", !topLevel && entry.abbr ? el("span", "roster-branch-mark", entry.abbr) : null,
       el("span", "stack", el("strong", "", entry.name), el("span", "muted",
         `${filled} assigned · ${open} vacant${unlimited ? ` · ${unlimited} unlimited` : ""}`))),
       `#roster/${entry.id}`, "roster-branch-card panel chrome");
@@ -294,7 +313,7 @@ async function showRoster(view, section, detail) {
     const peopleTable = assigned.length ? rosterTable(["Person", "Position", "Callsign"], assigned.map(row)) :
       el("p", "muted", "No personnel assigned.");
     const head = el("div", "roster-rank-head",
-      el("div", "stack", el("div", "row", el("h3", "", rank.name), rank.abbr ? badge(rank.abbr, "roster") : null),
+      el("div", "stack", el("div", "row", rankIcon(rank), el("h3", "", rank.name), rank.abbr ? badge(rank.abbr, "roster") : null),
         el("div", "row", el("span", "muted", occupancy), vacancies > 0 && vacancies !== Infinity ? badge(`${vacancies} vacant`, "mint") :
           vacancies === 0 ? badge("Full", "personnel") : null), indicator),
       data.can_manage ? el("div", "row roster-actions",
@@ -330,23 +349,30 @@ async function showRoster(view, section, detail) {
     if (!entry) {
       const roots = children(null);
       return panel(panelTitle("Organization", "roster"), strengthSummary(data.ranks), roots.length
-        ? el("div", "roster-branch-grid", ...roots.map(branchCard)) : el("p", "muted", "No branches have been added."));
+        ? el("div", "roster-branch-grid", ...roots.map((entry) => branchCard(entry, true))) : el("p", "muted", "No branches have been added."));
     }
     const ranks = localRanks(entry);
     const subunits = children(entry.id);
+    const parents = unitPath(entry).slice(0, -1).filter((parent) => !legacyGrouping(parent));
     const breadcrumb = el("nav", "row roster-breadcrumb", link("Organization", "#roster", ""));
     breadcrumb.setAttribute("aria-label", "Unit path");
-    for (const ancestor of unitPath(entry)) breadcrumb.append(el("span", "muted", "/"), ancestor.id === entry.id
-      ? el("span", "", entry.name) : link(ancestor.name, `#roster/${ancestor.id}`, ""));
+    for (const ancestor of parents) breadcrumb.append(el("span", "muted", "/"), link(ancestor.name, `#roster/${ancestor.id}`, ""));
+    breadcrumb.append(el("span", "muted", "/"), el("span", "", entry.name));
     const region = el("div", "stack roster-unit-view",
       panel(breadcrumb, panelTitle(entry.name, "book"), strengthSummary(ranks),
         data.can_manage ? el("div", "row roster-actions", button("Add unit", () => unitEditor(null, entry)),
           button("Add rank", () => rankEditor(entry, null), "primary"), button("Edit unit", () => unitEditor(entry)),
           !ranks.length && !subunits.length ? button("Remove unit", () => confirmRoster("Remove unit", `Remove ${entry.name} from the roster?`, "Remove unit",
-            { action: "delete_unit", id: entry.id }, "Unit removed.", entry.parent_id ? `roster/${entry.parent_id}` : "roster"), "ghost theme-error") : null) : null));
-    if (subunits.length) region.append(panel(panelTitle("Subunits", "folder"), el("div", "roster-branch-grid", ...subunits.map(branchCard))));
-    region.append(panel(panelTitle("Ranks and slots", "personnel"), ranks.length ? el("div", "stack", ...ranks.map((rank) => rankPanel(entry, rank)))
-      : el("p", "muted", "No ranks have been added to this unit.")));
+            { action: "delete_unit", id: entry.id }, "Unit removed.", parents.length ? `roster/${parents.at(-1).id}` : "roster"), "ghost theme-error") : null) : null));
+    if (subunits.length) region.append(panel(panelTitle("Subunits", "folder"), el("div", "roster-branch-grid", ...subunits.map((child) => branchCard(child)))));
+    const rankOrder = select("rank-order", [{ value: "descending", label: "Highest rank first" }, { value: "ascending", label: "Lowest rank first" }]);
+    const rankList = el("div", "stack");
+    const sortRanks = () => rankList.replaceChildren(...(rankOrder.value === "descending" ? ranks.slice().reverse() : ranks)
+      .map((rank) => rankPanel(entry, rank)));
+    rankOrder.addEventListener("change", sortRanks);
+    sortRanks();
+    region.append(panel(panelTitle("Ranks and slots", "personnel"), ranks.length ? field("Sort ranks", rankOrder) : null,
+      ranks.length ? rankList : el("p", "muted", "No ranks have been added to this unit.")));
     return region;
   }
 
@@ -355,12 +381,25 @@ async function showRoster(view, section, detail) {
     const records = el("div", "stack");
     records.setAttribute("aria-live", "polite");
     const occupied = new Set(data.assignments.map(({ user_id }) => user_id));
-    const candidates = data.people.filter((person) => onlyUnassigned ? !occupied.has(person.id) : occupied.has(person.id))
-      .sort((a, b) => accountLabel(a).localeCompare(accountLabel(b)));
+    const candidates = data.people.filter((person) => onlyUnassigned ? !occupied.has(person.id) : occupied.has(person.id));
+    const order = select("member-order", [
+      { value: "highest", label: "Highest rank first" }, { value: "lowest", label: "Lowest rank first" },
+      { value: "name", label: "Name (A–Z)" }, { value: "unit", label: "Unit (A–Z)" },
+    ]);
+    const rankOf = (person) => rankById(assignmentsFor(person)[0]?.rank_id);
+    const nameOrder = (a, b) => (a.displayName || accountLabel(a)).localeCompare(b.displayName || accountLabel(b));
     const refresh = () => {
       const term = search.value.trim().toLocaleLowerCase();
       const rows = [];
-      for (const person of candidates) {
+      const sorted = candidates.slice().sort((a, b) => {
+        if (onlyUnassigned || order.value === "name") return nameOrder(a, b);
+        const left = rankOf(a), right = rankOf(b);
+        if (!left || !right) return nameOrder(a, b);
+        const rankOrder = order.value === "lowest" ? left.position - right.position : right.position - left.position;
+        const unitOrder = order.value === "unit" ? fullUnitName(unitById(left.unit_id)).localeCompare(fullUnitName(unitById(right.unit_id))) : 0;
+        return unitOrder || rankOrder || nameOrder(a, b);
+      });
+      for (const person of sorted) {
         const account = person.username ? el("span", "muted", person.username) : null;
         const personCell = el("div", "stack roster-table-person", personLink(person.id), account,
           !person.active ? badge("Disabled", "error") : null);
@@ -373,7 +412,7 @@ async function showRoster(view, section, detail) {
           const entry = unitById(rank.unit_id);
           const haystack = [accountLabel(person), person.username, rank.name, record.billet, record.callsign, fullUnitName(entry)].join(" ");
           if (!haystack.toLocaleLowerCase().includes(term)) continue;
-          rows.push(rosterRow([personCell, rank.name, record.billet || "—", entry ? link(fullUnitName(entry), `#roster/${entry.id}`, "") : "—",
+          rows.push(rosterRow([personCell, el("span", "row", rankIcon(rank), rank.name), record.billet || "—", entry && !legacyGrouping(entry) ? link(fullUnitName(entry), `#roster/${entry.id}`, "") : "—",
             record.callsign || "—"]));
         }
       }
@@ -382,11 +421,12 @@ async function showRoster(view, section, detail) {
         onlyUnassigned ? "All accounts have a roster assignment." : "No personnel have been assigned."));
     };
     search.addEventListener("input", refresh);
+    order.addEventListener("change", refresh);
     refresh();
     return panel(panelTitle(onlyUnassigned ? "Unassigned accounts" : "Assigned personnel", "personnel"),
       onlyUnassigned && !data.ranks.length ? notice("Add a rank before assigning personnel.") : null,
       el("div", "row roster-directory-search", field("Search personnel", search, "search"),
-        onlyUnassigned ? link("Create account", "#personnel/new", "button ghost") : null), records);
+        onlyUnassigned ? link("Create account", "#personnel/new", "button ghost") : field("Sort personnel", order)), records);
   }
 
   function historyList(records) {
@@ -455,7 +495,7 @@ async function showRoster(view, section, detail) {
       const entry = unitById(rank.unit_id);
       const details = el("dl", "roster-fields");
       for (const [label, value] of [
-        ["Rank", rank.name], ["Unit", entry ? link(fullUnitName(entry), `#roster/${entry.id}`, "") : "—"],
+        ["Rank", el("span", "row", rankIcon(rank), rank.name)], ["Unit", entry && !legacyGrouping(entry) ? link(fullUnitName(entry), `#roster/${entry.id}`, "") : "—"],
         ["Position", assignment.billet || "—"], ["Callsign", assignment.callsign || "—"], ["Assigned", dateLabel(assignment.assigned_at)],
       ]) details.append(el("div", "", el("dt", "muted", label), el("dd", "", value)));
       content.append(panel(panelTitle("Current assignment", "book"), details, data.can_manage ? el("div", "row roster-actions",
