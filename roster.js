@@ -1,9 +1,5 @@
 "use strict";
 
-function rosterName(person) {
-  return person?.displayName || person?.username;
-}
-
 function rosterOrder(a, b) {
   return a.position - b.position || a.name.localeCompare(b.name) || a.id - b.id;
 }
@@ -131,7 +127,7 @@ async function showRoster(view, section, detail) {
   }
 
   function assignmentEditor({ person, target, assignment, move = false }) {
-    const eligiblePeople = person ? [person] : activeUnassigned().sort((a, b) => rosterName(a).localeCompare(rosterName(b)));
+    const eligiblePeople = person ? [person] : activeUnassigned().sort((a, b) => accountLabel(a).localeCompare(accountLabel(b)));
     if (!eligiblePeople.length) {
       const form = el("div", "stack", notice("No active unassigned accounts are available."),
         link("View unassigned accounts", "#roster/unassigned", "button ghost"));
@@ -146,7 +142,7 @@ async function showRoster(view, section, detail) {
     }
     const userSelect = select("user_id", person ? [] : [
       { value: "", label: "Choose an account…" },
-      ...eligiblePeople.map((entry) => ({ value: entry.id, label: `${rosterName(entry)} (${entry.username})` })),
+      ...eligiblePeople.map((entry) => ({ value: entry.id, label: `${entry.displayName || entry.username} (${entry.username})` })),
     ], "");
     userSelect.required = true;
     const rankControl = rankSelect("rank_id", target?.id ?? (move ? null : assignment?.rank_id),
@@ -169,7 +165,7 @@ async function showRoster(view, section, detail) {
     showHint();
     rankControl.addEventListener("change", showHint);
     editDialog(assignmentLabel, [
-      person ? el("p", "", rosterName(person)) : field("Person", userSelect),
+      person ? el("p", "", accountLabel(person)) : field("Person", userSelect),
       target ? el("p", "muted", rankLabel(target)) : field("Rank", rankControl),
       hint, rosterText("Position (optional)", "billet", assignment?.billet, false, 96),
       rosterText("Callsign (optional)", "callsign", assignment?.callsign, false, 24),
@@ -233,7 +229,7 @@ async function showRoster(view, section, detail) {
   }
 
   function personLink(personId) {
-    return link(rosterName(personById(personId)) ?? `Account #${personId}`, `#roster/person/${personId}`, "roster-person-link");
+    return link(accountLabel(personById(personId)) ?? `Account #${personId}`, `#roster/person/${personId}`, "roster-person-link");
   }
 
   function rosterTable(headers, rows) {
@@ -254,7 +250,7 @@ async function showRoster(view, section, detail) {
   }
 
   function rankPanel(entry, rank) {
-    const assigned = assignedTo(rank).sort((a, b) => (rosterName(personById(a.user_id)) || "").localeCompare(rosterName(personById(b.user_id)) || ""));
+    const assigned = assignedTo(rank).sort((a, b) => (accountLabel(personById(a.user_id)) || "").localeCompare(accountLabel(personById(b.user_id)) || ""));
     const vacancies = availableSlots(rank);
     const occupancy = rank.capacity === null ? `${assigned.length} assigned · Unlimited slots` : `${assigned.length} / ${rank.capacity} filled`;
     const indicator = rank.capacity === null ? null : el("progress", "roster-occupancy");
@@ -278,7 +274,7 @@ async function showRoster(view, section, detail) {
     const peopleTable = assigned.length ? rosterTable(["Person", "Position", "Callsign"], assigned.map(row)) :
       el("p", "muted", "No personnel assigned.");
     const head = el("div", "roster-rank-head",
-      el("div", "stack", el("div", "row", el("h3", "", rank.name), rank.abbr ? badge(rank.abbr, "personnel") : null),
+      el("div", "stack", el("div", "row", el("h3", "", rank.name), rank.abbr ? badge(rank.abbr, "roster") : null),
         el("div", "row", el("span", "muted", occupancy), vacancies > 0 && vacancies !== Infinity ? badge(`${vacancies} vacant`, "mint") :
           vacancies === 0 ? badge("Full", "personnel") : null), indicator),
       data.can_manage ? el("div", "row roster-actions",
@@ -313,7 +309,7 @@ async function showRoster(view, section, detail) {
     const entry = unit();
     if (!entry) {
       const roots = children(null);
-      return panel(panelTitle("Organization", "book"), strengthSummary(data.ranks), roots.length
+      return panel(panelTitle("Organization", "roster"), strengthSummary(data.ranks), roots.length
         ? el("div", "roster-branch-grid", ...roots.map(branchCard)) : el("p", "muted", "No branches have been added."));
     }
     const ranks = localRanks(entry);
@@ -340,7 +336,7 @@ async function showRoster(view, section, detail) {
     records.setAttribute("aria-live", "polite");
     const occupied = new Set(data.assignments.map(({ user_id }) => user_id));
     const candidates = data.people.filter((person) => onlyUnassigned ? !occupied.has(person.id) : occupied.has(person.id))
-      .sort((a, b) => rosterName(a).localeCompare(rosterName(b)));
+      .sort((a, b) => accountLabel(a).localeCompare(accountLabel(b)));
     const refresh = () => {
       const term = search.value.trim().toLocaleLowerCase();
       const rows = [];
@@ -349,13 +345,13 @@ async function showRoster(view, section, detail) {
         const personCell = el("div", "stack roster-table-person", personLink(person.id), account,
           !person.active ? badge("Disabled", "error") : null);
         if (onlyUnassigned) {
-          if (!`${rosterName(person)} ${person.username ?? ""}`.toLocaleLowerCase().includes(term)) continue;
+          if (!`${accountLabel(person)} ${person.username ?? ""}`.toLocaleLowerCase().includes(term)) continue;
           rows.push(rosterRow([personCell, person.active && data.ranks.length ? button("Assign person", () => assignmentEditor({ person }), "primary") : "—"]));
         } else for (const record of assignmentsFor(person)) {
           const rank = rankById(record.rank_id);
           if (!rank) continue;
           const entry = unitById(rank.unit_id);
-          const haystack = [rosterName(person), person.username, rank.name, record.billet, record.callsign, fullUnitName(entry)].join(" ");
+          const haystack = [accountLabel(person), person.username, rank.name, record.billet, record.callsign, fullUnitName(entry)].join(" ");
           if (!haystack.toLocaleLowerCase().includes(term)) continue;
           rows.push(rosterRow([personCell, rank.name, record.billet || "—", entry ? link(fullUnitName(entry), `#roster/${entry.id}`, "") : "—",
             record.callsign || "—"]));
@@ -378,7 +374,7 @@ async function showRoster(view, section, detail) {
     const verbs = { assign: "Assigned", move: "Moved", unassign: "Unassigned", profile: "Updated assignment", sign_off: "Signed off", revoke_sign_off: "Revoked sign-off" };
     return el("ol", "list roster-history", ...records.map((record) => {
       const person = personById(record.user_id);
-      const actor = rosterName(personById(record.actor_id)) ?? (record.actor_id ? `Account #${record.actor_id}` : "System");
+      const actor = accountLabel(personById(record.actor_id)) ?? (record.actor_id ? `Account #${record.actor_id}` : "System");
       const from = record.from_rank_name || rankById(record.from_rank_id)?.name;
       const to = record.to_rank_name || rankById(record.to_rank_id)?.name;
       const summary = [from && to && from !== to ? `${from} → ${to}` : to || from,
@@ -402,11 +398,11 @@ async function showRoster(view, section, detail) {
       const signoff = signed(requirement);
       const action = signoff ? "revoke_sign_off" : "sign_off";
       const label = signoff ? "Revoke sign-off" : "Sign off";
-      const details = signoff ? [rosterName(personById(signoff.actor_id)), dateLabel(signoff.at)].filter(Boolean).join(" · ") : null;
+      const details = signoff ? [accountLabel(personById(signoff.actor_id)), dateLabel(signoff.at)].filter(Boolean).join(" · ") : null;
       return el("li", "roster-checklist-item", el("div", "stack", el("span", "", requirement),
         showProgress ? el("div", "row", badge(signoff ? "Signed off" : "Pending", signoff ? "mint" : "personnel"),
           details ? el("span", "muted", details) : null) : null),
-        showProgress && person.active ? button(label, () => confirmRoster(label, `${requirement} · ${rosterName(person)}`, label,
+        showProgress && person.active ? button(label, () => confirmRoster(label, `${requirement} · ${accountLabel(person)}`, label,
           { action, assignment_id: assignment.id, transition_id: transition.id, requirement },
           signoff ? "Sign-off revoked." : "Requirement signed off.")) : null);
     });
@@ -417,14 +413,14 @@ async function showRoster(view, section, detail) {
         `Minimum ${transition.min_days} days in rank completed.`) : `Minimum days in rank: ${transition.min_days}`) : null,
       showProgress && full ? el("p", "muted", "The destination rank is full.") : null,
       requirements.length ? el("ul", "list", ...requirements) : el("p", "muted", "No qualification checklist for this path."),
-      showProgress && ready && person.active ? button("Promote", () => confirmRoster("Promote", `Move ${rosterName(person)} to ${rankLabel(destination)}?`, "Promote", {
+      showProgress && ready && person.active ? button("Promote", () => confirmRoster("Promote", `Move ${accountLabel(person)} to ${rankLabel(destination)}?`, "Promote", {
         action: "assign", user_id: person.id, rank_id: destination.id, callsign: assignment.callsign, billet: assignment.billet,
       }, "Promotion recorded."), "primary") : null);
   }
 
   function personProfile(person) {
     const assigned = assignmentsFor(person);
-    const content = el("div", "stack", panel(panelTitle(rosterName(person), "personnel"),
+    const content = el("div", "stack", panel(panelTitle(accountLabel(person), "personnel"),
       el("div", "row", person.username ? el("span", "muted", person.username) : null,
         !person.active ? badge("Disabled", "error") : null,
         data.can_manage ? link("Manage account", `#personnel/${person.id}`, "button ghost") : null,
@@ -443,7 +439,7 @@ async function showRoster(view, section, detail) {
       content.append(panel(panelTitle("Current assignment", "book"), details, data.can_manage ? el("div", "row roster-actions",
         person.active ? button("Edit assignment", () => assignmentEditor({ person, target: rank, assignment })) : null,
         person.active && data.ranks.length > 1 ? button("Move assignment", () => assignmentEditor({ person, assignment, move: true })) : null,
-        button("Remove assignment", () => confirmRoster("Remove assignment", `Remove ${rosterName(person)} from ${rankLabel(rank)}?`, "Remove assignment",
+        button("Remove assignment", () => confirmRoster("Remove assignment", `Remove ${accountLabel(person)} from ${rankLabel(rank)}?`, "Remove assignment",
           { action: "unassign", id: assignment.id }, "Assignment removed."), "ghost theme-error")) : null));
       const transitions = data.transitions.filter(({ from_rank_id }) => from_rank_id === rank.id);
       content.append(panel(panelTitle("Promotion requirements", "document"), transitions.length
@@ -475,6 +471,8 @@ async function showRoster(view, section, detail) {
 
   function paint() {
     if (!view.isConnected) return;
+    user.rosterDisplayName = personById(user.id)?.rosterDisplayName || user.displayName;
+    root.querySelector(".session-name").textContent = accountLabel(user);
     const targetUnit = unit();
     const unassigned = activeUnassigned().length;
     const viewingOrganization = section === undefined || Boolean(targetUnit);
@@ -497,7 +495,7 @@ async function showRoster(view, section, detail) {
     else if (section === "promotions") content = promotionCatalog();
     else if (section === "history" && data.can_manage) content = panel(panelTitle("Roster history", "document"), historyList(data.history));
     else content = notice("Roster entry not found.", true);
-    view.replaceChildren(pageTitle("Roster", "Browse the Site-44 organization, staffing, and promotion paths.", "book"), tabs,
+    view.replaceChildren(pageTitle("Roster", "Browse the Site-44 organization, staffing, and promotion paths.", "roster"), tabs,
       el("div", "stack", resultMessage ? notice(resultMessage) : null), el("div", "roster-layout", structure, content));
   }
 

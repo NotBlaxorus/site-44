@@ -11,7 +11,7 @@ const pages = {
   personnel: "Personnel",
   account: "My Account",
 };
-const pageIcons = { overview: "home", files: "folder", roster: "book", comms: "comms", personnel: "personnel", account: "account" };
+const pageIcons = { overview: "home", files: "folder", roster: "roster", comms: "comms", personnel: "personnel", account: "account" };
 
 let user = null;
 let sessionToken = apiBase ? sessionStorage.getItem(sessionKey) ?? "" : "";
@@ -105,6 +105,10 @@ function dateLabel(value) {
 function roleLabel(id) {
   if (id === "foundation") return "Foundation";
   return metadata.roles.find((role) => role.id === id)?.label ?? id;
+}
+
+function accountLabel(account) {
+  return account?.rosterDisplayName || account?.displayName || account?.username;
 }
 
 function branchOptions(branches) {
@@ -254,7 +258,7 @@ function mountShell(page, inRecord) {
   root.replaceChildren(el("div", "shell", skip,
     el("header", "masthead chrome",
       identity(),
-      el("div", "row signed-in", el("span", "session-name", user.displayName || user.username),
+      el("div", "row signed-in", el("span", "session-name", accountLabel(user)),
         badge(`Level ${user.level}`), signOutButton)),
     el("div", "terminal chrome",
       el("aside", "sidebar", navigation, el("footer", "sidebar-id",
@@ -284,7 +288,7 @@ function overviewCard(theme, title, description, action, href) {
 }
 
 async function showOverview(view) {
-  view.replaceChildren(pageTitle("Overview", `Welcome, ${user.displayName || user.username}.`),
+  view.replaceChildren(pageTitle("Overview", `Welcome, ${accountLabel(user)}.`),
     el("div", "grid overview-grid",
       overviewCard("files", "Archives", "Read records available at your clearance.", "Browse archives", "#files"),
       overviewCard("comms", "Comms", "Open Foundation channels or a direct message.", "Open comms", "#comms"),
@@ -329,7 +333,7 @@ async function showComms(view) {
       const { messages } = await api(selected);
       if (active !== generation || request !== latestRequest || !view.isConnected) return;
       threadStatus.replaceChildren();
-      const key = messages.length ? `${messages[0].id}:${messages.at(-1).id}` : "empty";
+      const key = JSON.stringify(messages.map(({ id, author }) => [id, author]));
       const atEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 75;
       if (key !== messageKey) {
         messageKey = key;
@@ -401,8 +405,8 @@ async function showComms(view) {
     const request = ++searchGeneration;
     const data = await api(`/comms/accounts?q=${encodeURIComponent(text)}`);
     if (request !== searchGeneration || !view.isConnected) return;
-    const options = data.accounts.map(({ id, username, displayName }) =>
-      threadButton(displayName || username, `/comms/dm/${encodeURIComponent(id)}/messages`, "book"));
+    const options = data.accounts.map((account) =>
+      threadButton(accountLabel(account), `/comms/dm/${encodeURIComponent(account.id)}/messages`, "book"));
     accounts.replaceChildren(...(options.length ? options : [el("p", "muted", "No matching personnel.")]));
   }
 
@@ -431,7 +435,7 @@ async function showComms(view) {
 }
 
 function accountListItem(account) {
-  const details = el("div", "stack", el("strong", "", account.displayName || account.username),
+  const details = el("div", "stack", el("strong", "", accountLabel(account)),
     el("span", "muted", account.username),
     account.roles.length ? el("span", "muted", account.roles.map(roleLabel).join(", ")) : null);
   const labels = el("div", "row", badge(`Level ${account.level}`),
@@ -513,7 +517,7 @@ function showOwnAccount(view) {
     return "Password changed.";
   }, "Change password", "lock", "ghost theme-overview");
   view.replaceChildren(pageTitle("My Account"),
-    panel(el("h2", "", user.displayName || user.username), el("p", "muted", user.username),
+    panel(el("h2", "", accountLabel(user)), el("p", "muted", user.username),
       el("div", "row", badge(`Level ${user.level}`), ...user.roles.map((role) =>
         badge(roleLabel(role), role === "site-command" ? "personnel" : role === "security" ? "comms" : "account")))),
     panel(panelTitle("Change password"), form));

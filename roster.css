@@ -1,4 +1,4 @@
-.theme-roster { --tone: var(--amber); }
+.theme-roster { --tone: var(--roster); }
 
 .roster-nav { padding-block: .15rem .35rem; border-bottom: 1px solid #557171; }
 .roster-layout {
@@ -24,9 +24,9 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
-.roster-unit-link:hover, .roster-unit-link.current { border-color: #9c875a; background: #b99a5324; }
-.roster-unit-link.current { color: var(--amber); }
-.roster-unit-code { color: var(--amber); font-size: .71em; font-weight: 700; }
+.roster-unit-link:hover, .roster-unit-link.current { border-color: #a26679; background: #f58caa24; }
+.roster-unit-link.current { color: var(--roster); }
+.roster-unit-code { color: var(--roster); font-size: .71em; font-weight: 700; }
 .roster-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -35,11 +35,11 @@
   background: #54676a;
 }
 .roster-metric { display: grid; align-content: start; gap: .08rem; padding: .45rem .58rem; background: #102026; overflow-wrap: anywhere; }
-.roster-metric strong { color: var(--amber); font-size: 1.38rem; font-variant-numeric: tabular-nums; }
+.roster-metric strong { color: var(--roster); font-size: 1.38rem; font-variant-numeric: tabular-nums; }
 .roster-metric span { font-size: .71rem; }
 .roster-branch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .55rem; }
 .roster-branch-card { padding: .63rem; text-decoration: none; color: var(--text); }
-.roster-branch-card:hover { --edge: var(--amber); box-shadow: inset 0 0 1.3rem #e8bc6933; }
+.roster-branch-card:hover { --edge: var(--roster); box-shadow: inset 0 0 1.3rem #f58caa33; }
 .roster-branch-card:focus-visible { outline-offset: -4px; }
 .roster-branch-content { display: grid; grid-template-columns: minmax(3.2rem, auto) minmax(0, 1fr); align-items: center; gap: .62rem; }
 .roster-branch-content > .stack { gap: .16rem; font-size: .9rem; overflow-wrap: anywhere; }
@@ -50,9 +50,9 @@
   min-height: 2.42rem;
   max-width: 5.1rem;
   padding: .2rem .38rem;
-  border: 1px solid #8d7859;
-  background: #d2ac5f1c;
-  color: var(--amber);
+  border: 1px solid #96677b;
+  background: #f58caa1c;
+  color: var(--roster);
   text-align: center;
   font-size: .64rem;
   font-weight: 700;
@@ -63,7 +63,7 @@
 .roster-rank, .roster-progression {
   padding: .64rem .68rem;
   border: 1px solid #597677;
-  border-inline-start: 3px solid #af9765;
+  border-inline-start: 3px solid #af7489;
   background: #0a1a20;
 }
 .roster-rank-head {
@@ -74,16 +74,16 @@
   gap: .58rem;
   min-width: 0;
 }
-.roster-rank-head.roster-drop-ready { outline: 2px dashed var(--amber); outline-offset: .16rem; }
+.roster-rank-head.roster-drop-ready { outline: 2px dashed var(--roster); outline-offset: .16rem; }
 .roster-rank h3, .roster-path h3, .roster-progression h3 { margin: 0; font: 700 1rem/1.28 var(--mono); overflow-wrap: anywhere; }
 .roster-rank-head > .stack { gap: .22rem; }
 .roster-rank .muted, .roster-progression .muted, .roster-path .muted { font-size: .78rem; }
-.roster-occupancy { display: block; height: .37rem; width: min(100%, 12rem); accent-color: var(--amber); }
+.roster-occupancy { display: block; height: .37rem; width: min(100%, 12rem); accent-color: var(--roster); }
 .roster-rank .button, .roster-checklist-item .button { min-height: 2.12rem; padding: .28rem .56rem; }
 .roster-table-scroll { overflow-x: auto; min-width: 0; max-width: 100%; }
 .roster-table { width: 100%; min-width: 19rem; border-collapse: collapse; font-size: .82rem; }
 .roster-table th, .roster-table td { padding: .46rem .55rem; border-bottom: 1px solid #3b5a60; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
-.roster-table th { color: var(--amber); background: #192a31; font-size: .75rem; }
+.roster-table th { color: var(--roster); background: #192a31; font-size: .75rem; }
 .roster-table tbody tr:nth-child(even) { background: #38545a1f; }
 .roster-table-person { gap: .14rem; }
 .roster-table-person .muted { font-size: .74rem; }
@@ -107,7 +107,7 @@
 .roster-history .muted { font-size: .76rem; }
 .roster-history-title { justify-content: space-between; }
 .roster-dialog {
-  --tone: var(--amber);
+  --tone: var(--roster);
   width: min(35rem, calc(100% - 1.5rem));
   max-height: calc(100dvh - 2rem);
   overflow: auto;
