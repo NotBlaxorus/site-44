@@ -77,6 +77,8 @@
 .roster-rank-head.roster-drop-ready { outline: 2px dashed var(--roster); outline-offset: .16rem; }
 .roster-rank h3, .roster-path h3, .roster-progression h3 { margin: 0; font: 700 1rem/1.28 var(--mono); overflow-wrap: anywhere; }
 .roster-rank-icon { width: 2rem; height: 2rem; flex: none; object-fit: contain; }
+.roster-mos-icon { width: 1.35rem; height: 1.35rem; flex: none; object-fit: contain; }
+.roster-mos-list { padding: 0; list-style: none; }
 .roster-rank-head > .stack { gap: .22rem; }
 .roster-rank .muted, .roster-progression .muted, .roster-path .muted { font-size: .78rem; }
 .roster-occupancy { display: block; height: .37rem; width: min(100%, 12rem); accent-color: var(--roster); }
@@ -91,6 +93,7 @@
 .roster-person-link { font-weight: 700; }
 .roster-directory-search { align-items: end; }
 .roster-directory-search .field-label { flex: 1 1 13rem; max-width: 32rem; }
+.roster-result-count { margin: 0; font-size: .78rem; }
 .roster-unit-view select[name="rank-order"] { max-width: 15rem; }
 .roster-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .7rem; margin: 0; }
 .roster-fields dt { font-size: .75rem; }

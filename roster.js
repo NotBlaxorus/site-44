@@ -24,6 +24,29 @@ const securityRankIcons = {
   "staff sergeant": "ssgt", ssgt: "ssgt", "sergeant first class": "sfc", sfc: "sfc", "master sergeant": "msgt", msgt: "msgt",
   lieutenant: "lt", lt: "lt", captain: "captain", capt: "captain", cpt: "captain", major: "major", maj: "major",
 };
+const ethicsRankIcons = {
+  chairman: "chairman", ecchm: "chairman", "senior liaison": "senior-liaison", srecl: "senior-liaison",
+  liaison: "liaison", ecl: "liaison", "junior liaison": "junior-liaison", jrecl: "junior-liaison",
+};
+const mosIcons = new Map([
+  ["JNCO Cadre", "jnco-cadre"], ["Basic Officer Leader Course (BOLC)", "basic-officer-leader-course"],
+  ["Gamemaster", "gamemaster"], ["Advanced Designated Marksman (ADM)", "advanced-designated-marksman"],
+  ["Machine Gunner Course", "machine-gunner-course"], ["TIER-1 Basic Combat Medic (68W)", "68w-medic-tier-1"],
+  ["Urban Breaching Course", "urban-breaching-course"], ["Sniper School", "sniper-school"],
+  ["88M Motor Transport Operator", "88m-motor-transport-operator"], ["Navigator Cadre (NC)", "navigator-cadre"],
+  ["Heavy Anti-armor Weapons Crewman (11H)", "11h-heavy-anti-armor"], ["Grenadier Certification", "grenadier-certification"],
+  ["Light Anti-armor Weapons Crewman (11L)", "11l-light-anti-armor"], ["Reconnaissance Training (RTAP)", "reconnaissance-training"],
+  ["Combat Engineer (12B)", "12b-combat-engineer"], ["TIER-2 Advanced Combat Medic (68W)", "68w-medic-tier-2"],
+  ["TIER-3 Senior Combat Medic (68W)", "68w-medic-tier-3"], ["TIER-4 Surgical Combat Medic (68W)", "68w-medic-tier-4"],
+]);
+
+function mosIcon(name) {
+  const key = mosIcons.get(name);
+  if (!key) return null;
+  const image = archiveIcon("mos", key);
+  image.className = "roster-mos-icon";
+  return image;
+}
 
 async function showRoster(view, section, detail) {
   let data = await api("/roster");
@@ -53,12 +76,29 @@ async function showRoster(view, section, detail) {
   };
   const rankLabel = (rank) => [fullUnitName(unitById(rank.unit_id)), rank.name].filter(Boolean).join(" / ");
   function rankIcon(rank) {
-    const lookup = (value) => Object.hasOwn(securityRankIcons, value.toLowerCase()) ? securityRankIcons[value.toLowerCase()] : null;
-    const key = lookup(rank.abbr) || lookup(rank.name);
-    if (!key) return null;
-    const image = archiveIcon("security-rank", key);
-    image.className = "roster-rank-icon";
-    return image;
+    const branch = rankBranch(rank)?.account_branch;
+    for (const value of [rank.abbr, rank.name]) {
+      const tag = value.trim().toLowerCase().replace(/[‐‑‒–—−]/g, "-");
+      let type = "security-rank";
+      let key = Object.hasOwn(securityRankIcons, tag) && securityRankIcons[tag];
+      if (branch === "ethics" && Object.hasOwn(ethicsRankIcons, tag)) {
+        type = "ethics-rank";
+        key = ethicsRankIcons[tag];
+      }
+      if (branch === "site-command") {
+        const council = tag.match(/^[o0]5-(1[01]|[1-9])$/);
+        if (council || ["sd", "site director", "asd", "assistant site director"].includes(tag)) {
+          type = "command-rank";
+          key = council ? `o5-${council[1]}` : (tag === "sd" || tag === "site director" ? "site-director" : "assistant-site-director");
+        }
+      }
+      if (key) {
+        const image = archiveIcon(type, key);
+        image.className = "roster-rank-icon";
+        return image;
+      }
+    }
+    return null;
   }
   const rankEligible = (person, rank, explicit = false) => {
     const branch = rankBranch(rank);
@@ -272,8 +312,8 @@ async function showRoster(view, section, detail) {
       `#roster/${entry.id}`, "roster-branch-card panel chrome");
   }
 
-  function personLink(personId) {
-    return link(accountLabel(personById(personId)) ?? `Account #${personId}`, `#roster/person/${personId}`, "roster-person-link");
+  function personLink(personId, name = accountLabel(personById(personId))) {
+    return link(name ?? `Account #${personId}`, `#roster/person/${personId}`, "roster-person-link");
   }
 
   function rosterTable(headers, rows) {
@@ -382,57 +422,87 @@ async function showRoster(view, section, detail) {
   }
 
   function peopleDirectory(onlyUnassigned) {
-    const search = input("q", "search", { placeholder: "Search names, callsigns, or assignments…" });
+    const search = input("q", "search", { placeholder: "Name, username, or callsign…" });
     const records = el("div", "stack");
-    records.setAttribute("aria-live", "polite");
-    const placements = [...data.assignments, ...additionalRanks()];
-    const occupied = new Set(placements.map(({ user_id }) => user_id));
-    const candidates = data.people.filter((person) => onlyUnassigned ? !occupied.has(person.id) : occupied.has(person.id));
+    const count = el("p", "muted roster-result-count");
+    count.setAttribute("role", "status");
+    const byPerson = new Map();
+    for (const record of [...data.assignments, ...additionalRanks()]) {
+      const rank = rankById(record.rank_id);
+      if (!rank) continue;
+      const placements = byPerson.get(record.user_id) ?? [];
+      placements.push({ record, rank, branch: rankBranch(rank), unit: unitById(rank.unit_id) });
+      byPerson.set(record.user_id, placements);
+    }
+    const command = placement => Number(placement.branch?.account_branch === "site-command");
+    const compareRank = (a, b) => command(b) - command(a) || b.rank.position - a.rank.position;
+    const normalize = value => value.normalize("NFD").replace(/\p{M}/gu, "").replace(/[‐‑‒–—−]/g, "-").toLocaleLowerCase();
+    const candidates = data.people.flatMap(person => {
+      const placements = byPerson.get(person.id) ?? [];
+      if (onlyUnassigned === Boolean(placements.length)) return [];
+      // Primary assignments come first and win ties.
+      const highest = placements.reduce((best, item) => !best || compareRank(item, best) < 0 ? item : best, null);
+      const active = accountLabel(person) ?? person.displayName;
+      const name = active === person.displayName ? active : active.replace(/^\[[^\]]+\]\s+/, "");
+      const searchable = normalize([active, person.username, person.displayName, ...(person.mos ?? []),
+        ...placements.flatMap(({ rank, record, unit }) => [rank.name, rank.abbr, record.callsign, record.billet, fullUnitName(unit)])].join(" "));
+      return [{ person, highest, name, searchable }];
+    });
+    const choices = (label, values) => [{ value: "", label }, ...values.sort((a, b) => a.label.localeCompare(b.label))];
+    const branches = new Map(candidates.flatMap(({ highest }) => highest?.branch ? [[highest.branch.id, highest.branch.name]] : []));
+    const branchFilter = select("member-branch", choices("All branches", Array.from(branches, ([value, label]) => ({ value, label }))), "");
+    const ranks = new Set(candidates.flatMap(({ highest }) => highest ? [highest.rank.name] : []));
+    const rankFilter = select("member-rank", choices("All ranks", Array.from(ranks, label => ({ value: label, label }))), "");
+    const mosFilter = select("member-mos", choices("All qualifications", (data.mos_options ?? []).map(label => ({ value: label, label }))), "");
     const order = select("member-order", [
       { value: "highest", label: "Highest rank first" }, { value: "lowest", label: "Lowest rank first" },
-      { value: "name", label: "Name (A–Z)" }, { value: "unit", label: "Unit (A–Z)" },
-    ]);
-    const rankOf = (person) => rankById(placements.find(item => item.user_id === person.id)?.rank_id);
-    const nameOrder = (a, b) => (a.displayName || accountLabel(a)).localeCompare(b.displayName || accountLabel(b));
+      { value: "name", label: "Name (A–Z)" }, { value: "unit", label: "Branch (A–Z)" },
+    ], "highest");
     const refresh = () => {
-      const term = search.value.trim().toLocaleLowerCase();
-      const rows = [];
-      const sorted = candidates.slice().sort((a, b) => {
-        if (onlyUnassigned || order.value === "name") return nameOrder(a, b);
-        const left = rankOf(a), right = rankOf(b);
-        if (!left || !right) return nameOrder(a, b);
-        const rankOrder = order.value === "lowest" ? left.position - right.position : right.position - left.position;
-        const unitOrder = order.value === "unit" ? fullUnitName(unitById(left.unit_id)).localeCompare(fullUnitName(unitById(right.unit_id))) : 0;
-        return unitOrder || rankOrder || nameOrder(a, b);
+      const terms = normalize(search.value.trim()).split(/\s+/);
+      const matching = candidates.filter(({ person, highest, searchable }) => terms.every(term => searchable.includes(term)) &&
+        (!branchFilter.value || String(highest?.branch?.id) === branchFilter.value) &&
+        (!rankFilter.value || highest?.rank.name === rankFilter.value) &&
+        (!mosFilter.value || person.mos?.includes(mosFilter.value)));
+      matching.sort((a, b) => {
+        const nameOrder = a.name.localeCompare(b.name);
+        if (onlyUnassigned || order.value === "name") return nameOrder;
+        const branchOrder = order.value === "unit" ? (a.highest.branch?.name ?? "").localeCompare(b.highest.branch?.name ?? "") : 0;
+        const rankOrder = compareRank(a.highest, b.highest) * (order.value === "lowest" ? -1 : 1);
+        return branchOrder || rankOrder || nameOrder;
       });
-      for (const person of sorted) {
+      const rows = matching.map(({ person, highest, name }) => {
         const account = person.username ? el("span", "muted", person.username) : null;
-        const personCell = el("div", "stack roster-table-person", personLink(person.id), account,
+        const personCell = el("div", "stack roster-table-person", personLink(person.id, name), account,
           !person.active ? badge("Disabled", "error") : null);
-        if (onlyUnassigned) {
-          if (!`${accountLabel(person)} ${person.username ?? ""}`.toLocaleLowerCase().includes(term)) continue;
-          rows.push(rosterRow([personCell, person.active && data.ranks.length ? button("Assign person", () => assignmentEditor({ person }), "primary") : "—"]));
-        } else for (const record of placements.filter(item => item.user_id === person.id)) {
-          const rank = rankById(record.rank_id);
-          if (!rank) continue;
-          const entry = unitById(rank.unit_id);
-          const haystack = [accountLabel(person), person.username, rank.name, record.billet, record.callsign, fullUnitName(entry)].join(" ");
-          if (!haystack.toLocaleLowerCase().includes(term)) continue;
-          rows.push(rosterRow([personCell, el("span", "row", rankIcon(rank), rank.name), record.billet || "—", entry && !legacyGrouping(entry) ? link(fullUnitName(entry), `#roster/${entry.id}`, "") : "—",
-            record.callsign || "—"]));
-        }
-      }
-      const headers = onlyUnassigned ? ["Person", "Action"] : ["Person", "Rank", "Position", "Unit", "Callsign"];
-      records.replaceChildren(rows.length ? rosterTable(headers, rows) : el("p", "muted", term ? "No matching personnel." :
+        if (!highest) return rosterRow([personCell,
+          person.active && data.ranks.length ? button("Assign person", () => assignmentEditor({ person }), "primary") : "—"]);
+        const { rank, record, branch } = highest;
+        return rosterRow([personCell, el("span", "row", rankIcon(rank), rank.name), record.billet || "—",
+          branch && !legacyGrouping(branch) ? link(branch.name, `#roster/${branch.id}`, "") : "—", record.callsign || "—"]);
+      });
+      count.textContent = `${matching.length} of ${candidates.length} shown`;
+      const headers = onlyUnassigned ? ["Person", "Action"] : ["Person", "Rank", "Position", "Branch", "Callsign"];
+      records.replaceChildren(rows.length ? rosterTable(headers, rows) : el("p", "muted", candidates.length ? "No matching personnel." :
         onlyUnassigned ? "All accounts have a roster assignment." : "No personnel have been assigned."));
     };
+    const filters = [branchFilter, rankFilter, mosFilter];
     search.addEventListener("input", refresh);
-    order.addEventListener("change", refresh);
+    for (const control of [...filters, order]) control.addEventListener("change", refresh);
+    const clear = button("Clear filters", () => {
+      search.value = "";
+      for (const control of filters) control.value = "";
+      order.value = "highest";
+      refresh();
+      search.focus();
+    });
     refresh();
     return panel(panelTitle(onlyUnassigned ? "Unassigned accounts" : "Assigned personnel", "personnel"),
       onlyUnassigned && !data.ranks.length ? notice("Add a rank before assigning personnel.") : null,
       el("div", "row roster-directory-search", field("Search personnel", search, "search"),
-        onlyUnassigned ? link("Create account", "#personnel/new", "button ghost") : field("Sort personnel", order)), records);
+        onlyUnassigned ? link("Create account", "#personnel/new", "button ghost") : field("Sort personnel", order)),
+      !onlyUnassigned ? el("div", "row roster-directory-search", field("Branch", branchFilter),
+        field("Rank", rankFilter), field("MOS", mosFilter), clear) : null, count, records);
   }
 
   function historyList(records) {
@@ -499,7 +569,7 @@ async function showRoster(view, section, detail) {
     const qualifications = el("fieldset", "stack", el("legend", "", "MOS and qualifications"),
       ...(data.mos_options ?? []).map(name => el("label", "row", input("mos", "checkbox", {
         value: name, checked: person.mos.includes(name),
-      }), name)));
+      }), mosIcon(name), name)));
     editDialog("Edit personnel qualifications", [...fields, qualifications], "Save qualifications", values => ({
       action: "save_qualifications", user_id: person.id, mos: values.getAll("mos"),
       branch_ranks: Object.fromEntries(branches.flatMap(unit => {
@@ -520,7 +590,7 @@ async function showRoster(view, section, detail) {
       assigned.length ? null : el("p", "muted", "This account has no roster assignment.")));
     const extraRanks = Object.values(person.branch_ranks ?? {}).map(rankById).filter(Boolean);
     content.append(panel(panelTitle("MOS and qualifications", "document"),
-      person.mos?.length ? el("ul", "list", ...person.mos.map(name => el("li", "", name)))
+      person.mos?.length ? el("ul", "list roster-mos-list", ...person.mos.map(name => el("li", "row", mosIcon(name), name)))
         : el("p", "muted", "No qualifications recorded."),
       extraRanks.length ? el("div", "stack", ...extraRanks.map(rank =>
         el("div", "row", rankIcon(rank), el("span", "", rankLabel(rank))))) : null,
