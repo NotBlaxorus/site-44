@@ -255,12 +255,74 @@ async function openDatabase() {
       user.rosterDisplayName = saved.rosterDisplayName;
       dutyConfirmed = true;
       await render();
+      if (user === account) void promptDiscordLink(account);
     }, "Report for duty");
     card.replaceChildren(identity(), pageTitle("Duty profile", prompts[Math.floor(Math.random() * prompts.length)]), form);
   } catch (error) {
     if (user === account) card.replaceChildren(identity(), notice(error.message, true),
       button("Retry", openDatabase, "primary"), button("Sign out", signOut));
   }
+}
+
+async function promptDiscordLink(account) {
+  let status;
+  try { status = await api("/discord-link"); }
+  catch { return; }
+  if (status.linked || user !== account) return;
+
+  const heading = el("h2", "", "Your Discord is not linked!");
+  const instructions = el("ol", "list", el("li", "", "Generate and copy a link code."),
+    el("li", "", "In the Site-44 Discord server, run /link and paste your code into VIGIL’s form."),
+    el("li", "", "Return here and select Check link."));
+  const codeOutput = el("div", "stack");
+  const feedback = el("div", "muted");
+  feedback.setAttribute("role", "status");
+  const actions = el("div", "row");
+  const dialog = el("dialog", "roster-dialog panel chrome stack", heading, instructions, codeOutput, actions, feedback);
+  dialog.setAttribute("aria-label", heading.textContent);
+  const generate = button("Generate link code", async () => {
+    generate.disabled = true;
+    feedback.textContent = "";
+    try {
+      const result = await api("/discord-link", "POST", {});
+      if (result.linked) { dialog.close(); return; }
+      const code = input("link-code", "text", { value: result.code, readOnly: true });
+      const copy = button("Copy code", async () => {
+        try {
+          await navigator.clipboard.writeText(code.value);
+          feedback.textContent = "Code copied.";
+        } catch {
+          code.select();
+          feedback.textContent = "Copy the selected code.";
+        }
+      });
+      codeOutput.replaceChildren(field("Link code", code), copy);
+      generate.textContent = "Generate new code";
+      feedback.textContent = "This code expires in 10 minutes.";
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally {
+      generate.disabled = false;
+    }
+  }, "primary");
+  const check = button("Check link", async () => {
+    check.disabled = true;
+    try {
+      if ((await api("/discord-link")).linked) dialog.close();
+      else feedback.textContent = "Still unlinked. Submit the code with /link in Discord first.";
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally {
+      check.disabled = false;
+    }
+  });
+  const discord = link("Open Site-44 Discord", "https://discord.com/channels/1429606367357964301");
+  discord.target = "_blank";
+  discord.rel = "noopener noreferrer";
+  actions.append(generate, discord, check, button("Maybe later", () => dialog.close()));
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  root.append(dialog);
+  dialog.showModal();
 }
 
 async function signOut() {

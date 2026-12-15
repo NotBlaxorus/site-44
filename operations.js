@@ -72,7 +72,7 @@ async function scheduleList(start, end) {
   for (const snapshot of snapshots) for (const event of snapshot.events) {
     if (operationOverlaps(event, start, end)) events.set(event.id, event);
   }
-  return { events: [...events.values()], can_manage: snapshots[0].can_manage };
+  return { events: [...events.values()], can_create: snapshots[0].can_create ?? snapshots[0].can_manage };
 }
 
 function operationState(event, now = new Date()) {
@@ -113,7 +113,7 @@ async function showCalendar(view, id, mode) {
   const gridStart = scheduleWeekStart(isWeek ? selected : monthStart);
   const nextMonth = scheduleAddMonths(monthStart, 1);
   const gridEnd = isWeek ? scheduleAddDays(gridStart, 7) : scheduleWeekStart(scheduleAddDays(nextMonth, 6));
-  const { events, can_manage: canManage } = await scheduleList(gridStart, gridEnd);
+  const { events, can_create: canCreate } = await scheduleList(gridStart, gridEnd);
   if (!view.isConnected) return;
   const ordered = events.slice().sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
   const eventsOn = (date) => {
@@ -181,7 +181,7 @@ async function showCalendar(view, id, mode) {
     }
     const dailyEvents = eventsOn(selected);
     agenda.replaceChildren(panelTitle(labels.day.format(selected), "document"),
-      ...(canManage ? [link("New operation", `#operations/new/${key}`, "button primary")] : []),
+      ...(canCreate ? [link("New operation", `#operations/new/${key}`, "button primary")] : []),
       operationEventList(dailyEvents, "No operations on this date.", labels, key));
   }
   draw();
@@ -204,7 +204,7 @@ async function showOperations(view, id, mode, context) {
     const data = await scheduleList(start, end);
     if (!view.isConnected) return;
     if (id === "new") {
-      if (!data.can_manage) throw new Error("Administrator access is required to schedule an operation.");
+      if (!data.can_create) throw new Error("You need the Gamemaster MOS or the Discord operations role.");
       operationEditor(view, null, scheduleDate(mode));
     } else operationIndex(view, data, from, to);
     return;
@@ -218,7 +218,7 @@ async function showOperations(view, id, mode, context) {
   } else operationDetail(view, data, mode === "calendar" ? scheduleDate(context) : null);
 }
 
-function operationIndex(view, { events, can_manage: canManage }, from, to) {
+function operationIndex(view, { events, can_create: canCreate }, from, to) {
   const labels = scheduleLabels();
   const search = input("q", "search", { placeholder: "Search title, branch, or location…" });
   const status = select("status", [{ value: "upcoming", label: "Upcoming" }, { value: "complete", label: "Complete" },
@@ -252,7 +252,7 @@ function operationIndex(view, { events, can_manage: canManage }, from, to) {
   refresh();
   view.replaceChildren(pageTitle("Operations", `Local time · ${labels.timeZone}`, "document"),
     el("div", "row", link("Calendar", "#calendar", "button ghost", "book"),
-      canManage ? link("New operation", "#operations/new", "button primary") : null),
+      canCreate ? link("New operation", "#operations/new", "button primary") : null),
     panel(range, el("div", "row schedule-index-filters", field("Search operations", search, "search"), field("Show", status)), matches));
 }
 
@@ -431,9 +431,9 @@ function operationEditor(view, event, selectedDate) {
     endsAt.section.addEventListener(type, () => { endEdited = true; });
   }
   const audience = [{ value: "foundation", label: "Foundation" }, ...metadata.roles.filter(({ id }) => id !== "foundation" &&
-    (id !== "mtf" || event?.branch === "mtf")).map(({ id, label }) => ({ value: id, label }))];
+    (user.admin || user.roles.includes(id)) && (id !== "mtf" || event?.branch === "mtf")).map(({ id, label }) => ({ value: id, label }))];
   const branch = select("branch", audience, event?.branch ?? "foundation");
-  const clearance = select("clearance", levelOptions(), event?.clearance ?? 1);
+  const clearance = select("clearance", levelOptions(user.admin ? 5 : user.level), event?.clearance ?? 1);
   const location = input("location", "text", { maxLength: 160, value: event?.location ?? "" });
   const brief = el("textarea");
   Object.assign(brief, { name: "brief", rows: 9, maxLength: 8000, value: event?.brief ?? "" });

@@ -81,9 +81,9 @@ async function showFiles(view, id, mode, categoryId) {
   search.addEventListener("input", filter);
   view.replaceChildren(
     pageTitle(category?.name || branch?.name || "Archives", category?.description || (branch ? "" : "Select a branch to browse its records.")),
-    branch ? el("div", "row", category
+    ...(branch ? [el("div", "row", category
       ? link(`Back to ${branch.name}`, archivePath(branch.id), "button ghost", "back")
-      : link("Back to Archives", "#files", "button ghost", "back")) : null,
+      : link("Back to Archives", "#files", "button ghost", "back"))] : []),
     el("section", "panel chrome search-panel", field("Search files", search, "search"),
       draftAllowed ? link("New draft", draftPath, "button primary") : null), cards, listing);
   filter();
