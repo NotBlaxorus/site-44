@@ -46,7 +46,6 @@ async function showRoster(view, section, detail) {
   const fullUnitName = (entry) => unitPath(entry).filter((ancestor) => !legacyGrouping(ancestor)).map(({ name }) => name).join(" / ");
   const rankLabel = (rank) => [fullUnitName(unitById(rank.unit_id)), rank.name].filter(Boolean).join(" / ");
   function rankIcon(rank) {
-    if (!unitPath(unitById(rank.unit_id)).some(({ account_branch }) => account_branch === "security")) return null;
     const lookup = (value) => Object.hasOwn(securityRankIcons, value.toLowerCase()) ? securityRankIcons[value.toLowerCase()] : null;
     const key = lookup(rank.abbr) || lookup(rank.name);
     if (!key) return null;
@@ -480,6 +479,29 @@ async function showRoster(view, section, detail) {
       }, "Promotion recorded."), "primary") : null);
   }
 
+  function qualificationEditor(person) {
+    const mainBranches = assignmentsFor(person).flatMap(assignment =>
+      unitPath(unitById(rankById(assignment.rank_id)?.unit_id)));
+    const branches = data.units.filter(unit => unit.account_branch && !legacyGrouping(unit)
+      && person.qualification_branch_ids?.includes(unit.id) && !mainBranches.includes(unit));
+    const fields = branches.map(unit => field(unit.name, select("rank-" + unit.account_branch, [
+      { value: "", label: "Use roster assignment or leave unranked" },
+      ...data.ranks.filter(rank => unitPath(unitById(rank.unit_id)).includes(unit)).sort(rosterOrder)
+        .map(rank => ({ value: rank.id, label: rankLabel(rank) })),
+    ], person.branch_ranks?.[unit.account_branch] ?? "")));
+    const qualifications = el("fieldset", "stack", el("legend", "", "MOS and qualifications"),
+      ...(data.mos_options ?? []).map(name => el("label", "row", input("mos", "checkbox", {
+        value: name, checked: person.mos.includes(name),
+      }), name)));
+    editDialog("Edit personnel qualifications", [...fields, qualifications], "Save qualifications", values => ({
+      action: "save_qualifications", user_id: person.id, mos: values.getAll("mos"),
+      branch_ranks: Object.fromEntries(branches.flatMap(unit => {
+        const rank = values.get("rank-" + unit.account_branch);
+        return rank ? [[unit.account_branch, Number(rank)]] : [];
+      })),
+    }), "Personnel qualifications saved.");
+  }
+
   function personProfile(person) {
     const assigned = assignmentsFor(person);
     const content = el("div", "stack", panel(panelTitle(accountLabel(person), "personnel"),
@@ -489,6 +511,14 @@ async function showRoster(view, section, detail) {
         data.can_manage && person.active && !assigned.length && data.ranks.length
           ? button("Assign person", () => assignmentEditor({ person }), "primary") : null),
       assigned.length ? null : el("p", "muted", "This account has no roster assignment.")));
+    const extraRanks = Object.values(person.branch_ranks ?? {}).map(rankById).filter(Boolean);
+    content.append(panel(panelTitle("MOS and qualifications", "document"),
+      person.mos?.length ? el("ul", "list", ...person.mos.map(name => el("li", "", name)))
+        : el("p", "muted", "No qualifications recorded."),
+      extraRanks.length ? el("div", "stack", ...extraRanks.map(rank =>
+        el("div", "row", rankIcon(rank), el("span", "", rankLabel(rank))))) : null,
+      data.can_manage && person.active && data.mos_options
+        ? button("Edit qualifications and branch ranks", () => qualificationEditor(person), "ghost") : null));
     for (const assignment of assigned) {
       const rank = rankById(assignment.rank_id);
       if (!rank) continue;

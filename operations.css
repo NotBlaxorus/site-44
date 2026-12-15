@@ -70,3 +70,22 @@
   .schedule-day.button { min-height: 2.55rem; justify-content: center; }
   .schedule-day-titles { display: none; }
 }
+
+.shell:has(.schedule-month-panel) { width: min(calc(100% - 1rem), 144rem); }
+.schedule-calendar-grid { min-width: 0; max-width: 100%; overflow-x: auto; }
+.schedule-weekdays, .schedule-dates { gap: 0; min-width: 38rem; }
+.schedule-weekdays { border: 1px solid var(--line); border-bottom: 0; }
+.schedule-weekdays span { padding: .65rem .25rem; }
+.schedule-dates { border-left: 1px solid var(--line); border-top: 1px solid var(--line); }
+.schedule-cell { min-height: 7.6rem; min-width: 0; padding: .32rem; border: solid var(--line); border-width: 0 1px 1px 0; }
+.schedule-cell:has(.schedule-day.outside) { background: #0b171c; }
+.schedule-cell:has(.schedule-day.active) { background: #173137; }
+.schedule-cell .schedule-day.button { min-height: 1.85rem; margin-bottom: .25rem; border: 0; box-shadow: none; background: transparent; }
+.schedule-calendar-event { display: grid; gap: .16rem; margin: 0 0 .3rem; padding: .36rem; color: var(--cyan);
+  background: #15333a; border: 1px solid #416670; border-left: 3px solid var(--teal); text-decoration: none; }
+.schedule-calendar-event:hover, .schedule-calendar-event:focus-visible { background: #21464e; }
+.schedule-calendar-event strong { font-size: .8rem; line-height: 1.2; overflow-wrap: anywhere; }
+.schedule-calendar-event small { color: var(--muted); font-size: .68rem; }
+.schedule-calendar-event.cancelled { border-left-color: var(--muted); color: var(--muted); }
+.schedule-more.button { border: 0; padding: .12rem; font-size: .7rem; min-height: 1.3rem; color: var(--cyan); }
+@media (max-width: 570px) { .schedule-cell { min-height: 5.8rem; } }

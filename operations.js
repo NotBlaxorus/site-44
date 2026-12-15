@@ -7,6 +7,7 @@ function scheduleLabels() {
     timeZone, day: formatter({ dateStyle: "full" }), shortDate: formatter({ dateStyle: "medium" }),
     month: formatter({ year: "numeric", month: "long" }), weekday: formatter({ weekday: "short" }),
     time: formatter({ hour: "numeric", minute: "2-digit", timeZoneName: "short" }),
+    clock: formatter({ hour: "numeric", minute: "2-digit" }),
   };
 }
 const operationResponses = [
@@ -161,8 +162,21 @@ async function showCalendar(view, id, mode) {
       if (today === dayKey) cell.setAttribute("aria-current", "date");
       if (count) cell.append(el("span", "schedule-day-count", String(count)));
       else if (cancelled) cell.append(el("span", "schedule-day-count cancelled", String(cancelled)));
-      if (isWeek && daily.length) cell.append(el("span", "schedule-day-titles", ...daily.slice(0, 2).map((event) => el("span", "", event.title))));
-      dates.append(cell);
+      const card = el("div", "schedule-cell", cell);
+      for (const event of daily.slice(0, 3)) {
+        const title = el("strong", "", event.title);
+        const meta = el("small", "", labels.clock.format(new Date(event.starts_at)),
+          event.going_count ? ` · ${event.going_count} going` : null);
+        const entry = link("", `#operations/${event.id}/calendar/${dayKey}`,
+          `schedule-calendar-event${event.status === "cancelled" ? " cancelled" : ""}`);
+        entry.append(title, meta);
+        card.append(entry);
+      }
+      if (daily.length > 3) card.append(button(`+${daily.length - 3} more`, () => {
+        cell.click();
+        agenda.scrollIntoView({ block: "nearest" });
+      }, "schedule-more"));
+      dates.append(card);
       if (focusDay && dayKey === key) cell.focus();
     }
     const dailyEvents = eventsOn(selected);
@@ -173,9 +187,9 @@ async function showCalendar(view, id, mode) {
   draw();
   view.replaceChildren(pageTitle("Calendar", `Local time · ${labels.timeZone}`, "book"),
     el("div", "row", monthButton, weekButton, button("Today", () => go(toCalendar(new Date()))), link("Operations", "#operations", "button ghost")),
-    panel(el("div", "row schedule-calendar-head", button(`Previous ${isWeek ? "week" : "month"}`, () => goPeriod(-1), "ghost", "back"),
+    el("section", "panel chrome stack schedule-month-panel", el("div", "row schedule-calendar-head", button(`Previous ${isWeek ? "week" : "month"}`, () => goPeriod(-1), "ghost", "back"),
       el("h2", "", rangeTitle), button(`Next ${isWeek ? "week" : "month"}`, () => goPeriod(1))),
-      el("div", "schedule-calendar-key", "Planned operations"), weekdays, dates, jumpForm), agenda);
+      el("div", "schedule-calendar-key", "Planned operations"), el("div", "schedule-calendar-grid", weekdays, dates), jumpForm), agenda);
 }
 
 async function showOperations(view, id, mode, context) {
