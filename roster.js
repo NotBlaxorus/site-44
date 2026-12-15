@@ -47,6 +47,10 @@ async function showRoster(view, section, detail) {
     return path;
   };
   const fullUnitName = (entry) => unitPath(entry).filter((ancestor) => !legacyGrouping(ancestor)).map(({ name }) => name).join(" / ");
+  const rankBranch = (rank) => {
+    const path = unitPath(unitById(rank?.unit_id));
+    return unitById(rank?.branch_unit_id) ?? path.findLast(unit => unit.account_branch) ?? path[0];
+  };
   const rankLabel = (rank) => [fullUnitName(unitById(rank.unit_id)), rank.name].filter(Boolean).join(" / ");
   function rankIcon(rank) {
     const lookup = (value) => Object.hasOwn(securityRankIcons, value.toLowerCase()) ? securityRankIcons[value.toLowerCase()] : null;
@@ -57,9 +61,8 @@ async function showRoster(view, section, detail) {
     return image;
   }
   const rankEligible = (person, rank, explicit = false) => {
-    const path = unitPath(unitById(rank.unit_id));
-    return path.some(({ id }) => person?.rank_branch_ids?.includes(id)) ||
-      (explicit && !path.some(({ account_branch }) => account_branch));
+    const branch = rankBranch(rank);
+    return person?.rank_branch_ids?.includes(branch?.id) || (explicit && !branch?.account_branch);
   };
   const availableSlots = (rank) => rank.capacity === null ? Infinity : Math.max(0, rank.capacity - assignedTo(rank).length);
   const activeUnassigned = () => {
@@ -485,12 +488,12 @@ async function showRoster(view, section, detail) {
 
   function qualificationEditor(person) {
     const primaryRank = rankById(assignmentsFor(person)[0]?.rank_id);
-    const primaryBranch = unitPath(unitById(primaryRank?.unit_id))[0];
+    const primaryBranch = rankBranch(primaryRank);
     const branches = data.units.filter(unit => unit.account_branch && !legacyGrouping(unit)
       && (person.rank_branch_ids ?? person.qualification_branch_ids)?.includes(unit.id));
     const fields = branches.map(unit => field(unit.name, select("rank-" + unit.account_branch, [
       ...(unit === primaryBranch ? [] : [{ value: "", label: "Unranked" }]),
-      ...data.ranks.filter(rank => unitPath(unitById(rank.unit_id)).includes(unit)).sort(rosterOrder)
+      ...data.ranks.filter(rank => rankBranch(rank) === unit).sort(rosterOrder)
         .map(rank => ({ value: rank.id, label: rankLabel(rank) })),
     ], unit === primaryBranch ? primaryRank.id : person.branch_ranks?.[unit.account_branch] ?? "")));
     const qualifications = el("fieldset", "stack", el("legend", "", "MOS and qualifications"),
