@@ -557,15 +557,25 @@ async function showRoster(view, section, detail) {
   }
 
   function qualificationEditor(person) {
-    const primaryRank = rankById(assignmentsFor(person)[0]?.rank_id);
+    const primary = assignmentsFor(person)[0];
+    const primaryRank = rankById(primary?.rank_id);
     const primaryBranch = rankBranch(primaryRank);
     const branches = data.units.filter(unit => unit.account_branch && !legacyGrouping(unit)
       && (person.rank_branch_ids ?? person.qualification_branch_ids)?.includes(unit.id));
-    const fields = branches.map(unit => field(unit.name, select("rank-" + unit.account_branch, [
+    const fields = branches.map(unit => {
+      const rank = select("rank-" + unit.account_branch, [
       ...(unit === primaryBranch ? [] : [{ value: "", label: "Unranked" }]),
       ...data.ranks.filter(rank => rankBranch(rank) === unit).sort(rosterOrder)
         .map(rank => ({ value: rank.id, label: rankLabel(rank) })),
-    ], unit === primaryBranch ? primaryRank.id : person.branch_ranks?.[unit.account_branch] ?? "")));
+      ], unit === primaryBranch ? primaryRank.id : person.branch_ranks?.[unit.account_branch] ?? "");
+      const assigned = unit === primaryBranch ? Date.parse(primary.assigned_at) :
+        (person.branch_rank_dates?.[unit.account_branch] ?? NaN) * 1000;
+      const date = input("grade-date-" + unit.account_branch, "date", { max: new Date().toISOString().slice(0, 10) });
+      return el("fieldset", "stack", el("legend", "", unit.name), field("Rank", rank),
+        field("Set time-in-grade start date (optional)", date),
+        el("p", "muted", Number.isFinite(assigned) ? `Recorded grade date · ${new Date(assigned).toISOString().slice(0, 10)}` :
+          "A recorded grade date is required to track time in grade."));
+    });
     const qualifications = el("fieldset", "stack", el("legend", "", "MOS and qualifications"),
       ...(data.mos_options ?? []).map(name => el("label", "row", input("mos", "checkbox", {
         value: name, checked: person.mos.includes(name),
@@ -575,6 +585,10 @@ async function showRoster(view, section, detail) {
       branch_ranks: Object.fromEntries(branches.flatMap(unit => {
         const rank = values.get("rank-" + unit.account_branch);
         return rank ? [[unit.account_branch, Number(rank)]] : [];
+      })),
+      rank_dates: Object.fromEntries(branches.flatMap(unit => {
+        const date = values.get("grade-date-" + unit.account_branch);
+        return date && values.get("rank-" + unit.account_branch) ? [[unit.account_branch, Date.parse(date) / 1000]] : [];
       })),
     }), "Personnel qualifications saved.");
   }

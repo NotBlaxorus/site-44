@@ -389,28 +389,36 @@ function documentRow(document) {
     clearanceBadge(document.clearance));
 }
 
-function overviewCard(theme, title, description, action, href) {
-  return el("section", `panel chrome stack overview-card theme-${theme}`,
-    el("div", "overview-card-title", icon(pageIcons[theme]), el("h2", "", title)),
-    el("p", "", description), link(action, href, "button ghost"));
-}
-
 async function showOverview(view) {
+  const progress = panel(panelTitle("Rank progression", "roster"), notice("Loading rank progression…"));
+  const recent = panel(panelTitle("Recent files", "document"), notice("Loading files…"));
   view.replaceChildren(pageTitle("Overview", `Welcome, ${accountLabel(user)}.`),
-    el("div", "grid overview-grid",
-      overviewCard("files", "Archives", "Read records available at your clearance.", "Browse archives", "#files"),
-      overviewCard("comms", "Comms", "Open Foundation channels or a direct message.", "Open comms", "#comms"),
-      user.admin ? overviewCard("personnel", "Personnel", "Manage accounts and branch assignments.", "Manage personnel", "#personnel")
-        : overviewCard("account", "My Account", "Review your clearance and assigned roles.", "View account", "#account")),
-    panel(panelTitle("Recent files", "document"), notice("Loading files…")));
-  const recent = view.lastElementChild;
-  try {
-    const { documents } = await api("/documents");
+    el("nav", "row overview-links", ...["calendar", "operations", "roster", "files", "comms", "account", ...(user.admin ? ["personnel"] : [])]
+      .map(page => link(pages[page], `#${page}`, "button ghost", pageIcons[page]))), progress, recent);
+  const rankData = api("/progression").then(({ branches }) => {
+    progress.lastElementChild.replaceWith(branches.length ? el("div", "grid overview-grid", ...branches.map(branch => {
+      const paths = branch.paths.map(path => {
+        const met = path.gates.filter(gate => gate.met).length;
+        const bar = el("progress", "roster-occupancy");
+        bar.max = path.gates.length || 1;
+        bar.value = path.gates.length ? met : 1;
+        bar.setAttribute("aria-label", `Requirements complete for ${path.rank}`);
+        const gates = path.gates.map(gate => el("li", "", `${gate.label} · ${gate.required === undefined ? (gate.met ? "Complete" : "Pending")
+          : `${gate.current ?? "Date needed"} / ${gate.required}`}`));
+        return el("section", "stack", el("div", "row", el("strong", "", `Next · ${path.rank}`),
+          badge(path.ready ? "Eligible for review" : "In progress", path.ready ? "mint" : "personnel")),
+          bar, gates.length ? el("ul", "list", ...gates) : null,
+          path.qualification ? el("p", "muted", `${path.qualification.label} · ${path.qualification.met ? "Complete" : "Optional qualification"} (${path.qualification.weight}% weight)`) : null);
+      });
+      return panel(el("h3", "", link(branch.branch, `#roster/${branch.unit_id}`, "")), el("p", "muted", branch.rank ?? "No rank assigned"),
+        ...paths, branch.rank && !paths.length ? el("p", "muted", "No next rank configured.") : null);
+    })) : el("p", "muted", "You have no roster branch assignments."));
+  }).catch(error => progress.lastElementChild.replaceWith(notice(error.message, true)));
+  const fileData = api("/documents").then(({ documents }) => {
     const newest = documents.slice().sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at))).slice(0, 5);
     recent.lastElementChild.replaceWith(newest.length ? el("ul", "list", ...newest.map(documentRow)) : el("p", "muted", "No files available."));
-  } catch (error) {
-    recent.lastElementChild.replaceWith(notice(error.message, true));
-  }
+  }).catch(error => recent.lastElementChild.replaceWith(notice(error.message, true)));
+  await Promise.all([rankData, fileData]);
 }
 
 async function showComms(view) {
