@@ -533,6 +533,29 @@ function showOwnAccount(view) {
       el("div", "row", badge(`Level ${user.level}`), ...user.roles.map((role) =>
         badge(roleLabel(role), role === "site-command" ? "personnel" : role === "security" ? "comms" : "account")))),
     panel(panelTitle("Change password"), form));
+  const discord = panel(panelTitle("Discord"));
+  view.append(discord);
+  const updateDiscord = async (method, body) => {
+    const status = await api("/discord-link", method, body);
+    if (!discord.isConnected) return;
+    const action = document.createElement("button");
+    action.type = "button";
+    action.textContent = status.linked ? "Unlink Discord" : "Generate link code";
+    action.onclick = async () => {
+      action.disabled = true;
+      try { await updateDiscord("POST", status.linked ? { unlink: true } : {}); }
+      catch (error) { help.textContent = error.message; action.disabled = false; }
+    };
+    const help = el("p", "muted", status.linked
+      ? "Your Discord account is linked."
+      : "Generate a code here, then enter it with /link in Discord. Use it only on your own Discord account.");
+    discord.replaceChildren(panelTitle("Discord"), help, action);
+    if (status.code) discord.append(el("p", "muted", "This code expires in 10 minutes."),
+      el("code", "", status.code));
+  };
+  updateDiscord("GET").catch(() => {
+    if (discord.isConnected) discord.append(el("p", "muted", "Discord linking is unavailable."));
+  });
 }
 
 async function render() {
