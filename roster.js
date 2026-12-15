@@ -34,7 +34,10 @@ async function showRoster(view, section, detail) {
   const unitById = (id) => data.units.find((entry) => entry.id === id);
   const personById = (id) => data.people.find((person) => person.id === id);
   const assignmentsFor = (person) => data.assignments.filter((assignment) => assignment.user_id === person.id);
-  const assignedTo = (rank) => data.assignments.filter((assignment) => assignment.rank_id === rank.id);
+  const additionalRanks = () => data.people.flatMap(person => Object.values(person.branch_ranks ?? {})
+    .map(rank_id => ({ user_id: person.id, rank_id })));
+  const assignedTo = (rank) => [...data.assignments, ...additionalRanks()]
+    .filter((assignment) => assignment.rank_id === rank.id);
   const localRanks = (entry) => data.ranks.filter((rank) => rank.unit_id === entry.id).sort(rosterOrder);
   const children = (parent) => data.units.filter((entry) => entry.parent_id === parent)
     .flatMap((entry) => legacyGrouping(entry) ? children(entry.id) : [entry]).sort(rosterOrder);
@@ -299,7 +302,7 @@ async function showRoster(view, section, detail) {
     }
     const row = (assignment) => {
       const entry = rosterRow([personLink(assignment.user_id), assignment.billet || "—", assignment.callsign || "—"]);
-      if (data.can_manage && personById(assignment.user_id)?.active) {
+      if (assignment.id && data.can_manage && personById(assignment.user_id)?.active) {
         const person = entry.querySelector("a");
         person.draggable = true;
         person.addEventListener("dragstart", (event) => {
@@ -379,13 +382,14 @@ async function showRoster(view, section, detail) {
     const search = input("q", "search", { placeholder: "Search names, callsigns, or assignments…" });
     const records = el("div", "stack");
     records.setAttribute("aria-live", "polite");
-    const occupied = new Set(data.assignments.map(({ user_id }) => user_id));
+    const placements = [...data.assignments, ...additionalRanks()];
+    const occupied = new Set(placements.map(({ user_id }) => user_id));
     const candidates = data.people.filter((person) => onlyUnassigned ? !occupied.has(person.id) : occupied.has(person.id));
     const order = select("member-order", [
       { value: "highest", label: "Highest rank first" }, { value: "lowest", label: "Lowest rank first" },
       { value: "name", label: "Name (A–Z)" }, { value: "unit", label: "Unit (A–Z)" },
     ]);
-    const rankOf = (person) => rankById(assignmentsFor(person)[0]?.rank_id);
+    const rankOf = (person) => rankById(placements.find(item => item.user_id === person.id)?.rank_id);
     const nameOrder = (a, b) => (a.displayName || accountLabel(a)).localeCompare(b.displayName || accountLabel(b));
     const refresh = () => {
       const term = search.value.trim().toLocaleLowerCase();
@@ -405,7 +409,7 @@ async function showRoster(view, section, detail) {
         if (onlyUnassigned) {
           if (!`${accountLabel(person)} ${person.username ?? ""}`.toLocaleLowerCase().includes(term)) continue;
           rows.push(rosterRow([personCell, person.active && data.ranks.length ? button("Assign person", () => assignmentEditor({ person }), "primary") : "—"]));
-        } else for (const record of assignmentsFor(person)) {
+        } else for (const record of placements.filter(item => item.user_id === person.id)) {
           const rank = rankById(record.rank_id);
           if (!rank) continue;
           const entry = unitById(rank.unit_id);
@@ -480,15 +484,15 @@ async function showRoster(view, section, detail) {
   }
 
   function qualificationEditor(person) {
-    const mainBranches = assignmentsFor(person).flatMap(assignment =>
-      unitPath(unitById(rankById(assignment.rank_id)?.unit_id)));
+    const primaryRank = rankById(assignmentsFor(person)[0]?.rank_id);
+    const primaryBranch = unitPath(unitById(primaryRank?.unit_id))[0];
     const branches = data.units.filter(unit => unit.account_branch && !legacyGrouping(unit)
-      && person.qualification_branch_ids?.includes(unit.id) && !mainBranches.includes(unit));
+      && (person.rank_branch_ids ?? person.qualification_branch_ids)?.includes(unit.id));
     const fields = branches.map(unit => field(unit.name, select("rank-" + unit.account_branch, [
-      { value: "", label: "Use roster assignment or leave unranked" },
+      ...(unit === primaryBranch ? [] : [{ value: "", label: "Unranked" }]),
       ...data.ranks.filter(rank => unitPath(unitById(rank.unit_id)).includes(unit)).sort(rosterOrder)
         .map(rank => ({ value: rank.id, label: rankLabel(rank) })),
-    ], person.branch_ranks?.[unit.account_branch] ?? "")));
+    ], unit === primaryBranch ? primaryRank.id : person.branch_ranks?.[unit.account_branch] ?? "")));
     const qualifications = el("fieldset", "stack", el("legend", "", "MOS and qualifications"),
       ...(data.mos_options ?? []).map(name => el("label", "row", input("mos", "checkbox", {
         value: name, checked: person.mos.includes(name),

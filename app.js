@@ -19,6 +19,7 @@ let user = null;
 let sessionToken = apiBase ? sessionStorage.getItem(sessionKey) ?? "" : "";
 let metadata = { roles: [], levels: [] };
 let stopPolling = () => {};
+let dutyConfirmed = false;
 
 function el(tag, className, ...children) {
   const element = document.createElement(tag);
@@ -208,9 +209,7 @@ function renderLogin(message = "") {
     if (apiBase && !result.token) throw new Error("The Site-44 service did not start a session.");
     saveSessionToken(result.token);
     user = result.user;
-    await loadMetadata();
-    if (!user) return;
-    go("overview");
+    await openDatabase();
   }, "Sign in", "lock");
   root.replaceChildren(el("main", "login-shell",
     el("section", "login-card panel chrome stack", identity(),
@@ -222,10 +221,53 @@ async function loadMetadata() {
   metadata = await api("/meta");
 }
 
+async function openDatabase() {
+  dutyConfirmed = false;
+  const account = user;
+  const card = el("section", "login-card panel chrome stack", identity(),
+    pageTitle("Opening Database", "Reading your personnel record."), el("progress", ""));
+  root.replaceChildren(el("main", "login-shell", card));
+  try {
+    const [profile] = await Promise.all([api("/roleplay"), loadMetadata(),
+      new Promise(resolve => setTimeout(resolve, 480))]);
+    if (user !== account) return;
+    const prompts = [
+      "Whose clearance is on duty today?", "Identify the operative for this rotation.",
+      "Which designation should Central Dispatch recognize?", "Select the personnel record entering service.",
+      "Who should the duty log expect?", "State your designation for the next incident.",
+      "Who answers when the Foundation calls?", "Which assignment are you reporting under?",
+      "Choose the identity for this watch.", "Whose name belongs on the mission ledger?",
+      "Confirm your designation before opening the relay.", "Which duty record should Site-44 activate?",
+    ];
+    const branches = el("fieldset", "stack", el("legend", "", "Branches on duty"),
+      ...(profile.branches.length ? profile.branches.map(branch =>
+        el("label", "row", input("branches", "checkbox", {
+          value: branch.id, checked: profile.selected.includes(branch.id),
+        }), branch.label, branch.rank ? badge(branch.rank) : null))
+        : [el("p", "muted", "Your account has no branch assignments.")]));
+    const form = el("form", "stack", branches, field("Display name",
+      input("displayName", "text", { value: profile.displayName, required: true, maxLength: 80 })));
+    submitForm(form, async values => {
+      const saved = await api("/roleplay", "POST", {
+        branches: values.getAll("branches"), displayName: values.get("displayName").trim(),
+      });
+      if (user !== account) return;
+      user.rosterDisplayName = saved.rosterDisplayName;
+      dutyConfirmed = true;
+      await render();
+    }, "Report for duty");
+    card.replaceChildren(identity(), pageTitle("Duty profile", prompts[Math.floor(Math.random() * prompts.length)]), form);
+  } catch (error) {
+    if (user === account) card.replaceChildren(identity(), notice(error.message, true),
+      button("Retry", openDatabase, "primary"), button("Sign out", signOut));
+  }
+}
+
 async function signOut() {
   await api("/logout", "POST");
   saveSessionToken("");
   user = null;
+  dutyConfirmed = false;
   stopPolling();
   history.replaceState(null, "", location.pathname + location.search);
   renderLogin();
@@ -565,6 +607,7 @@ async function render() {
     renderLogin();
     return;
   }
+  if (!dutyConfirmed) return;
   const [requested, id, mode, category] = location.hash.slice(1).split("/");
   const page = Object.hasOwn(pages, requested) && (requested !== "personnel" || user.admin)
     ? requested : "overview";
@@ -592,8 +635,7 @@ async function initialize() {
   try {
     const result = await api("/me");
     user = result.user;
-    await loadMetadata();
-    await render();
+    await openDatabase();
   } catch (error) {
     user = null;
     renderLogin(error.message === "Sign in to continue." ? "" : error.message);
