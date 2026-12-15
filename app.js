@@ -480,7 +480,7 @@ function showAccountEditor(view, account) {
     required: true, maxLength: 80, autocomplete: "off", value: account?.displayName ?? "",
   });
   const password = input("password", "password", {
-    required: !account, minLength: 8, maxLength: 256, autocomplete: "new-password",
+    required: !account, maxLength: 256, autocomplete: "new-password",
   });
   const clearance = select("level", levelOptions(), account?.level ?? 1);
   const roles = el("fieldset", "stack", el("legend", "", "Branch roles"),
@@ -512,10 +512,10 @@ function showAccountEditor(view, account) {
 function showOwnAccount(view) {
   const current = input("currentPassword", "password", { required: true, autocomplete: "current-password", maxLength: 256 });
   const next = input("newPassword", "password", {
-    required: true, autocomplete: "new-password", minLength: 8, maxLength: 256,
+    required: true, autocomplete: "new-password", maxLength: 256,
   });
   const confirmation = input("confirmPassword", "password", {
-    required: true, autocomplete: "new-password", minLength: 8, maxLength: 256,
+    required: true, autocomplete: "new-password", maxLength: 256,
   });
   const form = el("form", "stack", field("Current password", current), field("New password", next),
     field("Confirm new password", confirmation));
