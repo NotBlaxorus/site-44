@@ -262,7 +262,7 @@ function operationDetail(view, { event, can_manage: canManage }, calendarDay) {
   const labelFor = (choices, value) => choices.find((option) => option.value === value)?.label;
   const fromCalendar = calendarDay ? `#calendar/${scheduleDayKey(calendarDay)}` : "#operations";
   const eventDate = scheduleDayKey(new Date(event.starts_at));
-  const briefing = event.brief ? el("p", "schedule-brief", event.brief) : el("p", "muted", "No brief has been posted.");
+  const briefing = event.brief ? archiveCopy(event.brief, "markdown") : el("p", "muted", "No brief has been posted.");
   let saving = false;
   const update = async (action, payload, success) => {
     if (saving) throw new Error("An operation update is already in progress.");
@@ -439,7 +439,7 @@ function operationEditor(view, event, selectedDate) {
   Object.assign(brief, { name: "brief", rows: 9, maxLength: 8000, value: event?.brief ?? "" });
   const form = el("form", "stack", field("Title", title), el("div", "grid", field("Branch", branch), field("Clearance", clearance)),
     el("div", "grid schedule-time-grid", startsAt.section, endsAt.section),
-    field("Location (optional)", location), field("Operation brief (optional)", brief));
+    field("Location (optional)", location), field("Operation brief (Markdown supported)", brief));
   if (!event) {
     const repeat = select("repeat", [{ value: "none", label: "Does not repeat" },
       { value: "daily", label: "Daily" }, { value: "weekly", label: "Weekly" }]);
