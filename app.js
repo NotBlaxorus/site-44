@@ -479,7 +479,7 @@ async function showComms(view, refreshUnread, applyUnread) {
         through <= (acknowledged.get(path) || 0) || marking) return;
     marking = true;
     try {
-      const result = await api("/comms/read", "POST", { thread: path, through });
+      const result = await api("/comms/read", "POST", { thread: "/api" + path, through });
       acknowledged.set(path, through);
       if (result.threads) applyUnread(result);
       else void refreshUnread();
