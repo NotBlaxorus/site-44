@@ -278,7 +278,8 @@ async function showRoster(view, section, detail) {
     const level = el("ul", "roster-unit-tree");
     for (const entry of children(parentId)) {
       const selected = unit()?.id === entry.id;
-      const component = link(el("span", "", entry.name), `#roster/${entry.id}`,
+      const component = link(el("span", "roster-branch-content",
+        entry.account_branch ? branchLogo(entry.account_branch) : null, el("span", "", entry.name)), `#roster/${entry.id}`,
         `roster-unit-link${selected ? " current" : ""}`);
       if (selected) component.setAttribute("aria-current", "page");
       if (parentId !== null && entry.abbr) component.prepend(el("span", "roster-unit-code", entry.abbr));
@@ -306,7 +307,9 @@ async function showRoster(view, section, detail) {
   function branchCard(entry, topLevel = false) {
     const applicable = data.ranks.filter((rank) => unitPath(unitById(rank.unit_id)).includes(entry));
     const { filled, open, unlimited } = strength(applicable);
-    return link(el("span", "roster-branch-content", !topLevel && entry.abbr ? el("span", "roster-branch-mark", entry.abbr) : null,
+    const mark = entry.account_branch ? branchLogo(entry.account_branch) :
+      !topLevel && entry.abbr ? el("span", "roster-branch-mark", entry.abbr) : null;
+    return link(el("span", "roster-branch-content", mark,
       el("span", "stack", el("strong", "", entry.name), el("span", "muted",
         `${filled} assigned · ${open} vacant${unlimited ? ` · ${unlimited} unlimited` : ""}`))),
       `#roster/${entry.id}`, "roster-branch-card panel chrome");
@@ -479,7 +482,9 @@ async function showRoster(view, section, detail) {
           person.active && data.ranks.length ? button("Assign person", () => assignmentEditor({ person }), "primary") : "—"]);
         const { rank, record, branch } = highest;
         return rosterRow([personCell, el("span", "row", rankIcon(rank), rank.name), record.billet || "—",
-          branch && !legacyGrouping(branch) ? link(branch.name, `#roster/${branch.id}`, "") : "—", record.callsign || "—"]);
+          branch && !legacyGrouping(branch) ? link(el("span", "roster-branch-content",
+            branch.account_branch ? branchLogo(branch.account_branch) : null, branch.name), `#roster/${branch.id}`, "") : "—",
+          record.callsign || "—"]);
       });
       count.textContent = `${matching.length} of ${candidates.length} shown`;
       const headers = onlyUnassigned ? ["Person", "Action"] : ["Person", "Rank", "Position", "Branch", "Callsign"];

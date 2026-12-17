@@ -12,6 +12,12 @@ function archiveIcon(type, key) {
   return image;
 }
 
+function branchLogo(id) {
+  const image = archiveIcon("branch", id === "command" ? "site-command" : id);
+  image.className = "branch-logo";
+  return image;
+}
+
 function archiveCard(name, href, image, detail) {
   return link(el("span", "archive-card-copy", image,
     el("span", "stack", el("strong", "", name), detail ? el("span", "muted", detail) : null)),

@@ -445,7 +445,7 @@ function updateCommsBadges(counts, total) {
   }
 }
 
-async function showComms(view, refreshUnread) {
+async function showComms(view, refreshUnread, applyUnread) {
   const { channels } = await api("/comms/channels");
   if (!view.isConnected) return;
 
@@ -466,26 +466,28 @@ async function showComms(view, refreshUnread) {
   let activeButton = null;
   let newest = 0;
   const acknowledged = new Map();
-  const marking = new Set();
+  let marking = false;
 
   function atLatestMessage() {
     return thread.scrollHeight - thread.scrollTop - thread.clientHeight < 75;
   }
 
-  async function markRead() {
+  async function markRead(opened = false) {
     const path = selected;
     const through = newest;
-    if (!path || !through || !view.isConnected || document.hidden || !atLatestMessage() ||
-        through <= (acknowledged.get(path) || 0) || marking.has(path)) return;
-    marking.add(path);
+    if (!path || !through || !view.isConnected || document.hidden || (!opened && !atLatestMessage()) ||
+        through <= (acknowledged.get(path) || 0) || marking) return;
+    marking = true;
     try {
-      await api("/comms/read", "POST", { thread: path, through });
+      const result = await api("/comms/read", "POST", { thread: path, through });
       acknowledged.set(path, through);
-      void refreshUnread();
+      if (result.threads) applyUnread(result);
+      else void refreshUnread();
     } catch {
       // Retry on the next thread refresh.
     } finally {
-      marking.delete(path);
+      marking = false;
+      if (selected !== path) void markRead();
     }
   }
 
@@ -512,7 +514,7 @@ async function showComms(view, refreshUnread) {
         thread.replaceChildren(...(cards.length ? cards : [el("p", "muted", "No messages yet.")]));
       }
       if (scrollToEnd || atEnd) thread.scrollTop = thread.scrollHeight;
-      void markRead();
+      void markRead(scrollToEnd || atEnd);
     } catch (error) {
       if (active === generation && request === latestRequest && view.isConnected) {
         threadStatus.replaceChildren(notice(error.message, true));
@@ -541,8 +543,9 @@ async function showComms(view, refreshUnread) {
     if (reveal && window.matchMedia("(max-width: 850px)").matches) threadTitle.focus();
   }
 
-  function threadButton(name, path, image = "comms") {
-    const control = button(name, (event) => openThread(path, name, control, event.isTrusted), "ghost", image);
+  function threadButton(name, path, branch = "") {
+    const control = button(name, (event) => openThread(path, name, control, event.isTrusted), "ghost");
+    control.prepend(branch ? branchLogo(branch) : icon("book"));
     control.dataset.commsThread = "/api" + path;
     control.setAttribute("aria-pressed", String(path === selected));
     if (path === selected) {
@@ -577,7 +580,7 @@ async function showComms(view, refreshUnread) {
   }, "Send", "", "ghost theme-personnel");
 
   const channelButtons = channels.filter(({ id }) => id !== "mtf").map(({ id, name }) =>
-    threadButton(name, `/comms/channels/${encodeURIComponent(id)}/messages`));
+    threadButton(name, `/comms/channels/${encodeURIComponent(id)}/messages`, id));
   const accounts = el("div", "stack");
   const query = input("q", "search", { placeholder: "Name or username", maxLength: 80 });
   const search = el("form", "stack", field("Find a person", query, "search"));
@@ -588,7 +591,7 @@ async function showComms(view, refreshUnread) {
     const data = await api(`/comms/accounts?q=${encodeURIComponent(text)}`);
     if (request !== searchGeneration || !view.isConnected) return;
     const options = data.accounts.map((account) =>
-      threadButton(accountLabel(account), `/comms/dm/${encodeURIComponent(account.id)}/messages`, "book"));
+      threadButton(accountLabel(account), `/comms/dm/${encodeURIComponent(account.id)}/messages`));
     accounts.replaceChildren(...(options.length ? options : [el("p", "muted", "No matching personnel.")]));
     void refreshUnread();
   }
@@ -747,6 +750,14 @@ async function render() {
   let refreshPending = false;
   let counts = new Map();
   let total = 0;
+  let unreadVersion = 0;
+  function applyUnread(result) {
+    if (!view.isConnected) return;
+    unreadVersion += 1;
+    counts = new Map(result.threads.map(({ route, count }) => [route, count]));
+    total = result.total;
+    updateCommsBadges(counts, total);
+  }
   async function refreshUnread() {
     if (!view.isConnected || document.hidden) return;
     if (polling) {
@@ -755,12 +766,10 @@ async function render() {
     }
     updateCommsBadges(counts, total);
     polling = true;
+    const version = unreadVersion;
     try {
       const result = await api("/comms/unread");
-      if (!view.isConnected) return;
-      counts = new Map(result.threads.map(({ route, count }) => [route, count]));
-      total = result.total;
-      updateCommsBadges(counts, total);
+      if (version === unreadVersion) applyUnread(result);
     } catch {
       // Keep the last counts during a temporary outage.
     } finally {
@@ -786,7 +795,7 @@ async function render() {
       case "roster": await showRoster(view, id, mode); break;
       case "calendar": await showCalendar(view, id, mode); break;
       case "operations": await showOperations(view, id, mode, category); break;
-      case "comms": await showComms(view, refreshUnread); break;
+      case "comms": await showComms(view, refreshUnread, applyUnread); break;
       case "personnel": await showPersonnel(view, id); break;
       case "account": showOwnAccount(view); break;
       default: await showOverview(view);

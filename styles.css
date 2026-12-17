@@ -510,6 +510,7 @@ input[type=checkbox] { accent-color: var(--tone); }
 .archive-card-copy strong { color: var(--cyan); }
 .archive-card-copy .muted { font-size: .76rem; }
 .archive-icon { width: 3rem; height: 3rem; object-fit: contain; }
+.branch-logo { width: 1.55rem; height: 1.55rem; object-fit: contain; flex: none; }
 .archive-manuscript {
   --paper: #fbfaf7;
   --typewriter: "Courier New", "Courier Prime", monospace;

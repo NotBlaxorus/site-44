@@ -27,6 +27,7 @@
 .roster-unit-link:hover, .roster-unit-link.current { border-color: #a26679; background: #f58caa24; }
 .roster-unit-link.current { color: var(--roster); }
 .roster-unit-code { color: var(--roster); font-size: .71em; font-weight: 700; }
+.roster-unit-link .roster-branch-content { min-width: 0; }
 .roster-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
