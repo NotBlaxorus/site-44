@@ -89,7 +89,11 @@ function badge(label, theme = "mint") {
 }
 
 function clearanceBadge(level) {
-  return el("span", `badge clearance-badge clearance-${level}`, `Level ${level}`);
+  return el("span", `badge clearance-badge clearance-${level}`, clearanceLabel(level));
+}
+
+function clearanceLabel(level) {
+  return level === 6 ? "Omni" : `Level ${level}`;
 }
 
 function panelTitle(title, image) {
@@ -243,7 +247,8 @@ async function openDatabase() {
       ...(profile.branches.length ? profile.branches.map(branch =>
         el("label", "row", input("branches", "checkbox", {
           value: branch.id, checked: profile.selected.includes(branch.id),
-        }), branch.label, branch.rank ? badge(branch.rank) : null))
+        }), branch.label, branch.rank ? badge(branch.rank) : null,
+        Number.isInteger(branch.clearance) ? badge(clearanceLabel(branch.clearance)) : null))
         : [el("p", "muted", "Your account has no branch assignments.")]));
     const form = el("form", "stack", branches, field("Display name",
       input("displayName", "text", { value: profile.displayName, required: true, maxLength: 80 })));
@@ -253,6 +258,7 @@ async function openDatabase() {
       });
       if (user !== account) return;
       user.rosterDisplayName = saved.rosterDisplayName;
+      user.level = saved.level ?? user.level;
       dutyConfirmed = true;
       await render();
       if (user === account) void promptDiscordLink(account);
@@ -368,7 +374,7 @@ function mountShell(page, inRecord) {
     el("header", "masthead chrome",
       identity(),
       el("div", "row signed-in", el("span", "session-name", accountLabel(user)),
-        badge(`Level ${user.level}`), signOutButton)),
+        badge(clearanceLabel(user.level)), signOutButton)),
     el("div", "terminal chrome",
       el("aside", "sidebar", navigation, el("footer", "sidebar-id",
         icon("barcode", "barcode"), el("span", "", "SITE-44 // PERSONNEL PORTAL"))),
@@ -658,7 +664,7 @@ function showAccountEditor(view, account) {
     el("label", "row", input("admin", "checkbox", { checked: account?.admin ?? false }), "Administrator"));
   const form = el("form", "stack",
     el("div", "grid", field("Username", username), field("Display name", displayName)),
-    el("div", "grid", field(account ? "New password (optional)" : "Password", password), field("Clearance", clearance)),
+    el("div", "grid", field(account ? "New password (optional)" : "Password", password), field("Fallback clearance", clearance)),
     roles, status);
   submitForm(form, async (values) => {
     const payload = {
@@ -669,7 +675,7 @@ function showAccountEditor(view, account) {
     if (values.get("password")) payload.password = values.get("password");
     const result = account ? await api(`/admin/users/${account.id}`, "PATCH", payload)
       : await api("/admin/users", "POST", payload);
-    if (result.user.id === user?.id) user = result.user;
+    if (result.user.id === user?.id) user = (await api("/me")).user;
     go(user?.admin ? "personnel" : "overview");
   }, account ? "Save account" : "Create account");
   view.replaceChildren(pageTitle(account ? "Edit account" : "Create account"),
@@ -697,7 +703,7 @@ function showOwnAccount(view) {
   }, "Change password", "lock", "ghost theme-overview");
   view.replaceChildren(pageTitle("My Account"),
     panel(el("h2", "", accountLabel(user)), el("p", "muted", user.username),
-      el("div", "row", badge(`Level ${user.level}`), ...user.roles.map((role) =>
+      el("div", "row", badge(clearanceLabel(user.level)), ...user.roles.map((role) =>
         badge(roleLabel(role), role === "site-command" ? "personnel" : role === "security" ? "comms" : "account")))),
     panel(panelTitle("Change password"), form));
   const discord = panel(panelTitle("Discord"));
