@@ -344,6 +344,7 @@ function mountShell(page, inRecord) {
     if (key === "personnel" && !user.admin) continue;
     const entry = link(title, `#${key}`, `nav-link chrome theme-${key}${key === page ? " active" : ""}`, pageIcons[key]);
     if (key === page) entry.setAttribute("aria-current", "page");
+    if (key === "comms") entry.dataset.commsTotal = "";
     navigation.append(entry);
   }
 
@@ -421,7 +422,24 @@ async function showOverview(view) {
   await Promise.all([rankData, fileData]);
 }
 
-async function showComms(view) {
+function updateCommsBadges(counts, total) {
+  for (const control of root.querySelectorAll("[data-comms-total], [data-comms-thread]")) {
+    const count = control.dataset.commsThread ? counts.get(control.dataset.commsThread) : total;
+    let badge = control.querySelector(".unread-count");
+    if (!count) {
+      badge?.remove();
+      continue;
+    }
+    if (!badge) {
+      badge = el("span", "unread-count");
+      control.append(badge);
+    }
+    badge.textContent = count > 99 ? "99+" : String(count);
+    badge.setAttribute("aria-label", `${count} unread`);
+  }
+}
+
+async function showComms(view, refreshUnread) {
   const { channels } = await api("/comms/channels");
   if (!view.isConnected) return;
 
@@ -440,6 +458,32 @@ async function showComms(view) {
   let latestRequest = 0;
   let messageKey = "";
   let activeButton = null;
+  let newest = 0;
+  const acknowledged = new Map();
+  const marking = new Set();
+
+  function atLatestMessage() {
+    return thread.scrollHeight - thread.scrollTop - thread.clientHeight < 75;
+  }
+
+  async function markRead() {
+    const path = selected;
+    const through = newest;
+    if (!path || !through || !view.isConnected || document.hidden || !atLatestMessage() ||
+        through <= (acknowledged.get(path) || 0) || marking.has(path)) return;
+    marking.add(path);
+    try {
+      await api("/comms/read", "POST", { thread: path, through });
+      acknowledged.set(path, through);
+      void refreshUnread();
+    } catch {
+      // Retry on the next thread refresh.
+    } finally {
+      marking.delete(path);
+    }
+  }
+
+  thread.addEventListener("scroll", () => void markRead());
 
   async function refreshThread(scrollToEnd = false) {
     if (!selected || !view.isConnected || document.hidden) return;
@@ -447,10 +491,11 @@ async function showComms(view) {
     const request = ++latestRequest;
     try {
       const { messages } = await api(selected);
-      if (active !== generation || request !== latestRequest || !view.isConnected) return;
+      if (active !== generation || request !== latestRequest || !view.isConnected || document.hidden) return;
       threadStatus.replaceChildren();
       const key = JSON.stringify(messages.map(({ id, author }) => [id, author]));
-      const atEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 75;
+      const atEnd = atLatestMessage();
+      newest = messages.at(-1)?.id || 0;
       if (key !== messageKey) {
         messageKey = key;
         const cards = messages.map((message) =>
@@ -461,6 +506,7 @@ async function showComms(view) {
         thread.replaceChildren(...(cards.length ? cards : [el("p", "muted", "No messages yet.")]));
       }
       if (scrollToEnd || atEnd) thread.scrollTop = thread.scrollHeight;
+      void markRead();
     } catch (error) {
       if (active === generation && request === latestRequest && view.isConnected) {
         threadStatus.replaceChildren(notice(error.message, true));
@@ -478,6 +524,7 @@ async function showComms(view) {
     selected = path;
     generation += 1;
     messageKey = "";
+    newest = 0;
     body.value = "";
     composer.querySelector(".form-feedback").replaceChildren();
     if (!composer.isConnected) thread.parentElement.append(composer);
@@ -490,7 +537,12 @@ async function showComms(view) {
 
   function threadButton(name, path, image = "comms") {
     const control = button(name, (event) => openThread(path, name, control, event.isTrusted), "ghost", image);
-    control.setAttribute("aria-pressed", "false");
+    control.dataset.commsThread = "/api" + path;
+    control.setAttribute("aria-pressed", String(path === selected));
+    if (path === selected) {
+      activeButton = control;
+      control.classList.add("active");
+    }
     return control;
   }
 
@@ -532,6 +584,7 @@ async function showComms(view) {
     const options = data.accounts.map((account) =>
       threadButton(accountLabel(account), `/comms/dm/${encodeURIComponent(account.id)}/messages`, "book"));
     accounts.replaceChildren(...(options.length ? options : [el("p", "muted", "No matching personnel.")]));
+    void refreshUnread();
   }
 
   submitForm(search, (values) => searchPeople(values.get("q").trim()), "Find", "", "ghost theme-overview");
@@ -541,7 +594,7 @@ async function showComms(view) {
         panelTitle("Channels", "document"), el("div", "stack channel-buttons", ...channelButtons),
         el("div", "direct-messages stack", panelTitle("Direct messages", "personnel"), search, accounts)),
       el("section", "panel chrome stack conversation", panelTitle(threadTitle, "comms"), threadStatus, thread)));
-  channelButtons[0]?.click();
+  void refreshUnread();
   searchPeople("").catch((error) => {
     if (view.isConnected && searchGeneration === 1) accounts.replaceChildren(notice(error.message, true));
   });
@@ -551,7 +604,9 @@ async function showComms(view) {
     if (!document.hidden) void refreshThread();
   };
   document.addEventListener("visibilitychange", refreshVisible);
+  const stopUnread = stopPolling;
   stopPolling = () => {
+    stopUnread();
     clearInterval(timer);
     document.removeEventListener("visibilitychange", refreshVisible);
     generation += 1;
@@ -682,6 +737,42 @@ async function render() {
   const page = Object.hasOwn(pages, requested) && (requested !== "personnel" || user.admin)
     ? requested : "overview";
   const view = mountShell(page, page === "files" && Boolean(id));
+  let polling = false;
+  let refreshPending = false;
+  let counts = new Map();
+  let total = 0;
+  async function refreshUnread() {
+    if (!view.isConnected || document.hidden) return;
+    if (polling) {
+      refreshPending = true;
+      return;
+    }
+    updateCommsBadges(counts, total);
+    polling = true;
+    try {
+      const result = await api("/comms/unread");
+      if (!view.isConnected) return;
+      counts = new Map(result.threads.map(({ route, count }) => [route, count]));
+      total = result.total;
+      updateCommsBadges(counts, total);
+    } catch {
+      // Keep the last counts during a temporary outage.
+    } finally {
+      polling = false;
+      if (refreshPending) {
+        refreshPending = false;
+        void refreshUnread();
+      }
+    }
+  }
+  const pollUnread = () => void refreshUnread();
+  const unreadTimer = window.setInterval(pollUnread, 5000);
+  document.addEventListener("visibilitychange", pollUnread);
+  stopPolling = () => {
+    clearInterval(unreadTimer);
+    document.removeEventListener("visibilitychange", pollUnread);
+  };
+  pollUnread();
   view.append(notice("Loading…"));
   try {
     switch (page) {
@@ -689,7 +780,7 @@ async function render() {
       case "roster": await showRoster(view, id, mode); break;
       case "calendar": await showCalendar(view, id, mode); break;
       case "operations": await showOperations(view, id, mode, category); break;
-      case "comms": await showComms(view); break;
+      case "comms": await showComms(view, refreshUnread); break;
       case "personnel": await showPersonnel(view, id); break;
       case "account": showOwnAccount(view); break;
       default: await showOverview(view);

@@ -653,3 +653,15 @@ input[type=checkbox] { accent-color: var(--tone); }
   .archive-copy p { widows: 3; orphans: 3; }
   .archive-table { overflow: visible; }
 }
+.unread-count {
+  margin-inline-start: auto;
+  flex: none;
+  min-width: 1.5em;
+  padding: 0.12em 0.4em;
+  border: 1px solid #d3a5ed;
+  border-radius: 99px;
+  background: #34243e;
+  color: #f4dfff;
+  font-size: 0.8em;
+  text-align: center;
+}
