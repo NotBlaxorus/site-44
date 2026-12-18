@@ -75,6 +75,8 @@ async function showRoster(view, section, detail) {
     return unitById(rank?.branch_unit_id) ?? path.findLast(unit => unit.account_branch) ?? path[0];
   };
   const rankLabel = (rank) => [fullUnitName(unitById(rank.unit_id)), rank.name].filter(Boolean).join(" / ");
+  const canManageMembers = () => data.can_manage || Boolean(data.managed_branches?.length);
+  const memberBranches = person => data.units.filter(unit => unit.account_branch && !legacyGrouping(unit) && person.rank_branch_ids?.includes(unit.id));
   const canReview = (id) => (data.promotion_branches ?? []).includes(id);
   const readyFor = (id) => (data.promotion_ready ?? []).filter((entry) => entry.unit_id === id);
   function promotionBadge(person, branch) {
@@ -494,9 +496,9 @@ async function showRoster(view, section, detail) {
         const personCell = el("div", "stack roster-table-person", personLink(person.id, name), account,
           !person.active ? badge("Disabled", "error") : null);
         if (!highest) return rosterRow([personCell,
-          person.active && data.ranks.length ? button("Assign person", () => assignmentEditor({ person }), "primary") : "—"]);
+          person.active && data.ranks.length && canManageMembers() ? button("Assign person", () => manageMember(person), "primary") : "—"]);
         const { rank, record, branch } = highest;
-        return rosterRow([personCell, el("span", "row", rankIcon(rank), rank.name, promotionBadge(person.id, branch?.id)), record.billet || "—",
+        return rosterRow([personCell, el("span", "row", rankIcon(rank), rank.name, promotionBadge(person.id, branch?.id)), person.leadership?.[branch?.account_branch] || record.billet || "—",
           branch && !legacyGrouping(branch) ? link(el("span", "roster-branch-content",
             branch.account_branch ? branchLogo(branch.account_branch) : null, branch.name), `#roster/${branch.id}`, "") : "—",
           record.callsign || "—"]);
@@ -520,7 +522,7 @@ async function showRoster(view, section, detail) {
     return panel(panelTitle(onlyUnassigned ? "Unassigned accounts" : "Assigned personnel", "personnel"),
       onlyUnassigned && !data.ranks.length ? notice("Add a rank before assigning personnel.") : null,
       el("div", "row roster-directory-search", field("Search personnel", search, "search"),
-        onlyUnassigned ? link("Create account", "#personnel/new", "button ghost") : field("Sort personnel", order)),
+        onlyUnassigned ? (data.can_manage ? link("Create account", "#personnel/new", "button ghost") : null) : field("Sort personnel", order)),
       !onlyUnassigned ? el("div", "row roster-directory-search", field("Branch", branchFilter),
         field("Rank", rankFilter), field("MOS", mosFilter), clear) : null, count, records);
   }
@@ -550,7 +552,8 @@ async function showRoster(view, section, detail) {
     const eligible = rankEligible(person, destination, true);
     const ready = eligible && !pending.length && !days && !full;
     const signed = (requirement) => completed.find((record) => record.requirement === requirement);
-    const showProgress = data.can_manage;
+    const sourceBranch = rankBranch(rankById(assignment.rank_id))?.account_branch;
+    const showProgress = data.can_manage || data.managed_branches?.includes(sourceBranch);
     const requirements = transition.requirements.map((requirement) => {
       const signoff = signed(requirement);
       const action = signoff ? "revoke_sign_off" : "sign_off";
@@ -572,8 +575,48 @@ async function showRoster(view, section, detail) {
       showProgress && !eligible ? el("p", "muted", "The account needs the destination branch in Personnel.") : null,
       requirements.length ? el("ul", "list", ...requirements) : el("p", "muted", "No qualification checklist for this path."),
       showProgress && ready && person.active ? button("Promote", () => confirmRoster("Promote", `Move ${accountLabel(person)} to ${rankLabel(destination)}?`, "Promote", {
-        action: "assign", user_id: person.id, rank_id: destination.id, callsign: assignment.callsign, billet: assignment.billet,
+        action: data.can_manage ? "assign" : "manage_member", source_branch: sourceBranch, user_id: person.id, rank_id: destination.id, callsign: assignment.callsign, billet: assignment.billet,
       }, "Promotion recorded."), "primary") : null);
+  }
+
+  function leadershipEditor(person) {
+    const branches = memberBranches(person);
+    const branch = select("branch", branches.map(unit => ({ value: unit.account_branch, label: unit.name })), branches[0]?.account_branch);
+    const position = select("position", [{ value: "", label: "No leadership position" }, { value: "1IC", label: "1IC" }, { value: "2IC", label: "2IC" }], person.leadership?.[branch.value] ?? "");
+    branch.addEventListener("change", () => { position.value = person.leadership?.[branch.value] ?? ""; });
+    editDialog("Branch leadership", [field("Branch", branch), field("Position", position)], "Save leadership", values => ({
+      action: "set_leadership", user_id: person.id, branch: values.get("branch"), position: values.get("position"),
+    }), "Leadership updated.");
+  }
+
+  function manageMember(person) {
+    const branches = memberBranches(person);
+    const primary = assignmentsFor(person)[0];
+    const primaryBranch = rankBranch(rankById(primary?.rank_id))?.account_branch;
+    const source = select("source_branch", branches.length ? branches.map(unit => ({ value: unit.account_branch, label: unit.name })) : [{ value: "", label: "Unassigned" }], primaryBranch ?? branches[0]?.account_branch ?? "");
+    const rank = select("rank_id", [], "");
+    const callsign = input("callsign", "text", { value: primary?.callsign ?? "", maxLength: 24 });
+    const billet = input("billet", "text", { value: primary?.billet ?? "", maxLength: 96 });
+    const update = () => {
+      const origin = source.value;
+      const choices = data.ranks.filter(entry => {
+        const branch = rankBranch(entry)?.account_branch;
+        return branch && branch !== "mtf" && (branch !== origin || data.can_manage || data.managed_branches.includes(origin));
+      });
+      const current = origin === primaryBranch ? primary?.rank_id : person.branch_ranks?.[origin];
+      const preferred = choices.some(entry => entry.id === current) ? current : choices[0]?.id;
+      rank.replaceChildren(...choices.map(entry => el("option", "", rankLabel(entry))));
+      choices.forEach((entry, index) => { rank.options[index].value = entry.id; });
+      rank.value = preferred ?? "";
+      const primaryEdit = !primary || origin === primaryBranch || !origin;
+      callsign.disabled = billet.disabled = !primaryEdit;
+    };
+    source.addEventListener("change", update);
+    update();
+    editDialog("Edit or transfer member", [field("Current branch", source), field("Destination rank", rank), field("Callsign", callsign), field("Position", billet)], "Save member", values => ({
+      action: "manage_member", user_id: person.id, source_branch: values.get("source_branch"), rank_id: Number(values.get("rank_id")),
+      ...(values.has("callsign") ? { callsign: values.get("callsign"), billet: values.get("billet") } : {}),
+    }), "Member updated.");
   }
 
   function qualificationEditor(person) {
@@ -619,9 +662,12 @@ async function showRoster(view, section, detail) {
       el("div", "row", person.username ? el("span", "muted", person.username) : null,
         !person.active ? badge("Disabled", "error") : null,
         data.can_manage ? link("Manage account", `#personnel/${person.id}`, "button ghost") : null,
+        data.can_manage && person.active && memberBranches(person).length ? button("Set 1IC / 2IC", () => leadershipEditor(person), "ghost") : null,
+        canManageMembers() && person.active ? button("Edit or transfer member", () => manageMember(person), "primary") : null,
         data.can_manage && person.active && !assigned.length && data.ranks.length
           ? button("Assign person", () => assignmentEditor({ person }), "primary") : null),
-      assigned.length ? null : el("p", "muted", "This account has no roster assignment.")));
+      assigned.length ? null : el("p", "muted", "This account has no roster assignment."),
+      ...Object.entries(person.leadership ?? {}).map(([branch, position]) => badge(`${data.units.find(unit => unit.account_branch === branch)?.name ?? branch} · ${position}`, "mint"))));
     const extraRanks = Object.values(person.branch_ranks ?? {}).map(rankById).filter(Boolean);
     content.append(panel(panelTitle("MOS and qualifications", "document"),
       person.mos?.length ? el("ul", "list roster-mos-list", ...person.mos.map(name => el("li", "row", mosIcon(name), name)))
@@ -686,14 +732,14 @@ async function showRoster(view, section, detail) {
     structure.classList.add("roster-structure");
     const tabs = el("nav", "row roster-nav", rosterSectionLink("Organization", "#roster", viewingOrganization),
       rosterSectionLink("Assigned personnel", "#roster/people", section === "people" || section === "person"),
-      data.can_manage ? rosterSectionLink(`Unassigned (${unassigned})`, "#roster/unassigned", section === "unassigned") : null,
+      canManageMembers() ? rosterSectionLink(`Unassigned (${unassigned})`, "#roster/unassigned", section === "unassigned") : null,
       rosterSectionLink("Promotions", "#roster/promotions", section === "promotions"),
       data.can_manage ? rosterSectionLink("History", "#roster/history", section === "history") : null);
     tabs.setAttribute("aria-label", "Roster views");
     let content;
     if (viewingOrganization) content = organization();
     else if (section === "people") content = peopleDirectory(false);
-    else if (section === "unassigned" && data.can_manage) content = peopleDirectory(true);
+    else if (section === "unassigned" && canManageMembers()) content = peopleDirectory(true);
     else if (section === "person" && activePerson) content = personProfile(activePerson);
     else if (section === "promotions") content = promotionCatalog();
     else if (section === "history" && data.can_manage) content = panel(panelTitle("Roster history", "document"), historyList(data.history));
