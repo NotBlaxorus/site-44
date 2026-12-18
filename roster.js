@@ -75,6 +75,12 @@ async function showRoster(view, section, detail) {
     return unitById(rank?.branch_unit_id) ?? path.findLast(unit => unit.account_branch) ?? path[0];
   };
   const rankLabel = (rank) => [fullUnitName(unitById(rank.unit_id)), rank.name].filter(Boolean).join(" / ");
+  const canReview = (id) => (data.promotion_branches ?? []).includes(id);
+  const readyFor = (id) => (data.promotion_ready ?? []).filter((entry) => entry.unit_id === id);
+  function promotionBadge(person, branch) {
+    const ready = readyFor(branch).find((entry) => entry.user_id === person);
+    return ready ? badge("Promotion ready", "mint") : null;
+  }
   function rankIcon(rank) {
     const branch = rankBranch(rank)?.account_branch;
     for (const value of [rank.abbr, rank.name]) {
@@ -279,7 +285,8 @@ async function showRoster(view, section, detail) {
     for (const entry of children(parentId)) {
       const selected = unit()?.id === entry.id;
       const component = link(el("span", "roster-branch-content",
-        entry.account_branch ? branchLogo(entry.account_branch) : null, el("span", "", entry.name)), `#roster/${entry.id}`,
+        entry.account_branch ? branchLogo(entry.account_branch) : null, el("span", "", entry.name),
+        canReview(entry.id) && readyFor(entry.id).length ? badge(String(readyFor(entry.id).length), "mint") : null), `#roster/${entry.id}`,
         `roster-unit-link${selected ? " current" : ""}`);
       if (selected) component.setAttribute("aria-current", "page");
       if (parentId !== null && entry.abbr) component.prepend(el("span", "roster-unit-code", entry.abbr));
@@ -310,7 +317,7 @@ async function showRoster(view, section, detail) {
     const mark = entry.account_branch ? branchLogo(entry.account_branch) :
       !topLevel && entry.abbr ? el("span", "roster-branch-mark", entry.abbr) : null;
     return link(el("span", "roster-branch-content", mark,
-      el("span", "stack", el("strong", "", entry.name), el("span", "muted",
+      el("span", "stack", el("strong", "", entry.name), canReview(entry.id) ? el("span", "", `${readyFor(entry.id).length} promotion ready`) : null, el("span", "muted",
         `${filled} assigned · ${open} vacant${unlimited ? ` · ${unlimited} unlimited` : ""}`))),
       `#roster/${entry.id}`, "roster-branch-card panel chrome");
   }
@@ -347,7 +354,8 @@ async function showRoster(view, section, detail) {
       indicator.setAttribute("aria-label", `${rank.name} occupancy. ${occupancy}`);
     }
     const row = (assignment) => {
-      const entry = rosterRow([personLink(assignment.user_id), assignment.billet || "—", assignment.callsign || "—"]);
+      const entry = rosterRow([el("span", "row", personLink(assignment.user_id),
+        promotionBadge(assignment.user_id, rankBranch(rank)?.id)), assignment.billet || "—", assignment.callsign || "—"]);
       if (assignment.id && data.can_manage && personById(assignment.user_id)?.active) {
         const person = entry.querySelector("a");
         person.draggable = true;
@@ -412,6 +420,13 @@ async function showRoster(view, section, detail) {
           button("Add rank", () => rankEditor(entry, null), "primary"), button("Edit unit", () => unitEditor(entry)),
           !ranks.length && !subunits.length ? button("Remove unit", () => confirmRoster("Remove unit", `Remove ${entry.name} from the roster?`, "Remove unit",
             { action: "delete_unit", id: entry.id }, "Unit removed.", parents.length ? `roster/${parents.at(-1).id}` : "roster"), "ghost theme-error") : null) : null));
+    if (canReview(entry.id)) {
+      const ready = readyFor(entry.id);
+      region.append(panel(panelTitle(`Promotion ready (${ready.length})`, "personnel"), ready.length
+        ? rosterTable(["Person", "Current rank", "Eligible promotion"], ready.map(member =>
+          rosterRow([personLink(member.user_id), member.rank, el("span", "row", badge(member.target, "mint"))])))
+        : el("p", "muted", "No personnel are currently eligible for promotion.")));
+    }
     if (subunits.length) region.append(panel(panelTitle("Subunits", "folder"), el("div", "roster-branch-grid", ...subunits.map((child) => branchCard(child)))));
     const rankOrder = select("rank-order", [{ value: "descending", label: "Highest rank first" }, { value: "ascending", label: "Lowest rank first" }]);
     const rankList = el("div", "stack");
@@ -481,7 +496,7 @@ async function showRoster(view, section, detail) {
         if (!highest) return rosterRow([personCell,
           person.active && data.ranks.length ? button("Assign person", () => assignmentEditor({ person }), "primary") : "—"]);
         const { rank, record, branch } = highest;
-        return rosterRow([personCell, el("span", "row", rankIcon(rank), rank.name), record.billet || "—",
+        return rosterRow([personCell, el("span", "row", rankIcon(rank), rank.name, promotionBadge(person.id, branch?.id)), record.billet || "—",
           branch && !legacyGrouping(branch) ? link(el("span", "roster-branch-content",
             branch.account_branch ? branchLogo(branch.account_branch) : null, branch.name), `#roster/${branch.id}`, "") : "—",
           record.callsign || "—"]);
