@@ -579,13 +579,28 @@ async function showRoster(view, section, detail) {
       }, "Promotion recorded."), "primary") : null);
   }
 
+  function leadershipControls(person) {
+    const current = Object.keys(person.leadership ?? {})[0] ?? "";
+    const enabled = input("branch_leader", "checkbox", { checked: Boolean(current) });
+    const choices = data.units.filter(unit => unit.account_branch && !legacyGrouping(unit));
+    const branch = select("leader_branch", [{ value: "", label: "Choose a branch" },
+      ...choices.map(unit => ({ value: unit.account_branch, label: unit.name }))], current);
+    const picker = el("div", "", field("What branch?", branch));
+    const update = () => {
+      picker.hidden = !enabled.checked;
+      branch.disabled = !enabled.checked;
+      branch.required = enabled.checked;
+    };
+    enabled.addEventListener("change", update);
+    update();
+    return { current, enabled, branch, controls: [el("label", "row", enabled, "This member is a branch leader"), picker],
+      value: () => enabled.checked ? branch.value : "" };
+  }
+
   function leadershipEditor(person) {
-    const branches = memberBranches(person);
-    const branch = select("branch", branches.map(unit => ({ value: unit.account_branch, label: unit.name })), branches[0]?.account_branch);
-    const position = select("position", [{ value: "", label: "No leadership position" }, { value: "1IC", label: "1IC" }, { value: "2IC", label: "2IC" }], person.leadership?.[branch.value] ?? "");
-    branch.addEventListener("change", () => { position.value = person.leadership?.[branch.value] ?? ""; });
-    editDialog("Branch leadership", [field("Branch", branch), field("Position", position)], "Save leadership", values => ({
-      action: "set_leadership", user_id: person.id, branch: values.get("branch"), position: values.get("position"),
+    const leader = leadershipControls(person);
+    editDialog("Branch leadership", leader.controls, "Save leadership", () => ({
+      action: "set_branch_leader", user_id: person.id, branch: leader.value(),
     }), "Leadership updated.");
   }
 
@@ -597,6 +612,7 @@ async function showRoster(view, section, detail) {
     const rank = select("rank_id", [], "");
     const callsign = input("callsign", "text", { value: primary?.callsign ?? "", maxLength: 24 });
     const billet = input("billet", "text", { value: primary?.billet ?? "", maxLength: 96 });
+    const leader = data.can_manage ? leadershipControls(person) : null;
     const update = () => {
       const origin = source.value;
       const choices = data.ranks.filter(entry => {
@@ -604,19 +620,28 @@ async function showRoster(view, section, detail) {
         return branch && branch !== "mtf" && (branch !== origin || data.can_manage || data.managed_branches.includes(origin));
       });
       const current = origin === primaryBranch ? primary?.rank_id : person.branch_ranks?.[origin];
-      const preferred = choices.some(entry => entry.id === current) ? current : choices[0]?.id;
-      rank.replaceChildren(...choices.map(entry => el("option", "", rankLabel(entry))));
-      choices.forEach((entry, index) => { rank.options[index].value = entry.id; });
-      rank.value = preferred ?? "";
+      const preferred = choices.some(entry => entry.id === current) ? current : "";
+      rank.replaceChildren(el("option", "", "Keep current assignment"), ...choices.map(entry => el("option", "", rankLabel(entry))));
+      rank.options[0].value = "";
+      choices.forEach((entry, index) => { rank.options[index + 1].value = entry.id; });
+      rank.value = preferred;
       const primaryEdit = !primary || origin === primaryBranch || !origin;
       callsign.disabled = billet.disabled = !primaryEdit;
     };
     source.addEventListener("change", update);
     update();
-    editDialog("Edit or transfer member", [field("Current branch", source), field("Destination rank", rank), field("Callsign", callsign), field("Position", billet)], "Save member", values => ({
-      action: "manage_member", user_id: person.id, source_branch: values.get("source_branch"), rank_id: Number(values.get("rank_id")),
-      ...(values.has("callsign") ? { callsign: values.get("callsign"), billet: values.get("billet") } : {}),
-    }), "Member updated.");
+    editDialog("Edit or transfer member", [field("Current branch", source), field("Destination rank", rank), field("Callsign", callsign), field("Position", billet), ...(leader?.controls ?? [])], "Save member", values => {
+      const leaderChanged = leader && leader.value() !== leader.current;
+      const rankId = values.get("rank_id");
+      const originalRank = source.value === primaryBranch ? primary?.rank_id : person.branch_ranks?.[source.value];
+      const assignmentChanged = rankId && (Number(rankId) !== originalRank || (values.has("callsign") && (callsign.value !== (primary?.callsign ?? "") || billet.value !== (primary?.billet ?? ""))));
+      if (leaderChanged && !assignmentChanged) return { action: "set_branch_leader", user_id: person.id, branch: leader.value() };
+      return {
+        action: "manage_member", user_id: person.id, source_branch: source.value, rank_id: rankId ? Number(rankId) : null,
+        ...(values.has("callsign") ? { callsign: callsign.value, billet: billet.value } : {}),
+        ...(leaderChanged ? { leader_branch: leader.value() } : {}),
+      };
+    }, "Member updated.");
   }
 
   function qualificationEditor(person) {
@@ -662,7 +687,7 @@ async function showRoster(view, section, detail) {
       el("div", "row", person.username ? el("span", "muted", person.username) : null,
         !person.active ? badge("Disabled", "error") : null,
         data.can_manage ? link("Manage account", `#personnel/${person.id}`, "button ghost") : null,
-        data.can_manage && person.active && memberBranches(person).length ? button("Set 1IC / 2IC", () => leadershipEditor(person), "ghost") : null,
+        data.can_manage && person.active ? button("Branch leader", () => leadershipEditor(person), "ghost") : null,
         canManageMembers() && person.active ? button("Edit or transfer member", () => manageMember(person), "primary") : null,
         data.can_manage && person.active && !assigned.length && data.ranks.length
           ? button("Assign person", () => assignmentEditor({ person }), "primary") : null),
