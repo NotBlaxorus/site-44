@@ -609,32 +609,42 @@ async function showRoster(view, section, detail) {
     const primary = assignmentsFor(person)[0];
     const primaryBranch = rankBranch(rankById(primary?.rank_id))?.account_branch;
     const source = select("source_branch", branches.length ? branches.map(unit => ({ value: unit.account_branch, label: unit.name })) : [{ value: "", label: "Unassigned" }], primaryBranch ?? branches[0]?.account_branch ?? "");
+    const destination = select("destination_branch", [], "");
     const rank = select("rank_id", [], "");
     const callsign = input("callsign", "text", { value: primary?.callsign ?? "", maxLength: 24 });
     const billet = input("billet", "text", { value: primary?.billet ?? "", maxLength: 96 });
     const leader = data.can_manage ? leadershipControls(person) : null;
     const update = () => {
       const origin = source.value;
-      const choices = data.ranks.filter(entry => {
-        const branch = rankBranch(entry)?.account_branch;
-        return branch && branch !== "mtf" && (branch !== origin || data.can_manage || data.managed_branches.includes(origin));
-      });
+      const target = destination.value || origin;
+      const choices = data.ranks.filter(entry => rankBranch(entry)?.account_branch === target &&
+        (target !== origin || data.can_manage || data.managed_branches?.includes(origin)));
       const current = origin === primaryBranch ? primary?.rank_id : person.branch_ranks?.[origin];
-      const preferred = choices.some(entry => entry.id === current) ? current : "";
-      rank.replaceChildren(el("option", "", "Keep current assignment"), ...choices.map(entry => el("option", "", rankLabel(entry))));
+      const preferred = target === origin && choices.some(entry => entry.id === current) ? current : "";
+      rank.replaceChildren(el("option", "", target === origin ? "Keep current assignment" : "Choose destination rank"), ...choices.map(entry => el("option", "", rankLabel(entry))));
       rank.options[0].value = "";
       choices.forEach((entry, index) => { rank.options[index + 1].value = entry.id; });
       rank.value = preferred;
+      rank.required = target !== origin;
       const primaryEdit = !primary || origin === primaryBranch || !origin;
       callsign.disabled = billet.disabled = !primaryEdit;
     };
-    source.addEventListener("change", update);
-    update();
-    editDialog("Edit or transfer member", [field("Current branch", source), field("Destination rank", rank), field("Callsign", callsign), field("Position", billet), ...(leader?.controls ?? [])], "Save member", values => {
+    const updateDestination = () => {
+      destination.replaceChildren(el("option", "", "Keep current branch"),
+        ...data.units.filter(unit => unit.account_branch && !legacyGrouping(unit) && unit.account_branch !== source.value)
+          .map(unit => { const option = el("option", "", unit.name); option.value = unit.account_branch; return option; }));
+      destination.options[0].value = "";
+      destination.value = "";
+      update();
+    };
+    source.addEventListener("change", updateDestination);
+    destination.addEventListener("change", update);
+    updateDestination();
+    editDialog("Edit or transfer member", [field("Current branch", source), field("Transfer to branch (optional)", destination), field("Destination rank", rank), field("Callsign", callsign), field("Position", billet), ...(leader?.controls ?? [])], "Save member", values => {
       const leaderChanged = leader && leader.value() !== leader.current;
       const rankId = values.get("rank_id");
       const originalRank = source.value === primaryBranch ? primary?.rank_id : person.branch_ranks?.[source.value];
-      const assignmentChanged = rankId && (Number(rankId) !== originalRank || (values.has("callsign") && (callsign.value !== (primary?.callsign ?? "") || billet.value !== (primary?.billet ?? ""))));
+      const assignmentChanged = rankId && (Boolean(destination.value) || Number(rankId) !== originalRank || (values.has("callsign") && (callsign.value !== (primary?.callsign ?? "") || billet.value !== (primary?.billet ?? ""))));
       if (leaderChanged && !assignmentChanged) return { action: "set_branch_leader", user_id: person.id, branch: leader.value() };
       return {
         action: "manage_member", user_id: person.id, source_branch: source.value, rank_id: rankId ? Number(rankId) : null,
